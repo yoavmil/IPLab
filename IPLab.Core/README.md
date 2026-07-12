@@ -39,7 +39,7 @@ See [`scripts/Waviness/`](../scripts/Waviness/) for a complete example: it defin
 |---|---|
 | I/O | LoadImage, SaveImage |
 | Color | ConvertToGrayscale, SplitChannels, InvertImage |
-| Filters | Threshold, HistogramEqualization, GaussianBlur, Morphology, Thinning, Bitwise |
+| Filters | Threshold, HistogramEqualization, GaussianBlur, Morphology, Thinning, Bitwise, DistanceTransform |
 | Visualization | DrawHistogram |
 | Detection | DetectCircles, DetectSimpleBlobs, ConnectedComponents, FindContours, FindStripeEdges, DetectLinearEdge, TemplateMatch |
 | Flow | LoopStart, LoopEnd |

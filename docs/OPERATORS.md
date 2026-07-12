@@ -21,6 +21,7 @@
 - [Morphology](#morphology) — morphological operations (erode, dilate, open, close, gradient, top-hat, black-hat)
 - [Thinning](#thinning) — skeletonize a binary image via iterative thinning (Zhang-Suen or Guo-Hall)
 - [Bitwise](#bitwise) — pixel-wise AND, OR, or XOR of two images
+- [DistanceTransform](#distancetransform) — per-pixel distance to the nearest background pixel (L1/L2/C)
 
 ## Visualization
 - [DrawHistogram](#drawhistogram) — render a single-channel image's intensity histogram as an image
@@ -231,6 +232,26 @@ Applies a pixel-wise bitwise operation to two images (`Cv2.BitwiseAnd`, `Cv2.Bit
 | Output Port | Type |
 |-------------|------|
 | Image       | Mat  |
+
+---
+
+## DistanceTransform
+
+Computes, for every non-zero (foreground) pixel of a binary single-channel image, the distance to the nearest zero (background) pixel (`Cv2.DistanceTransform`). The raw float distance map is exposed on the `Distance` port; the display `Image` is the same map scaled so the largest distance maps to 255 — a display value `v` corresponds to `v / 255 × MaxDistance` pixels. Typical uses: thresholding the display image to produce seed markers that split touching blobs (watershed-style coin counting), or measuring stroke/blob thickness.
+
+| Key            | Label         | Type   | Connectable | Description                                                                                                          |
+|----------------|---------------|--------|-------------|----------------------------------------------------------------------------------------------------------------------|
+| `Image`        | Image         | Object | Yes         | Binary single-channel input Mat (8-bit; any non-zero pixel counts as foreground)                                       |
+| `DistanceType` | Distance Type | Enum   | No          | `L2` (default) — Euclidean; `L1` — city-block; `C` — chessboard                                                        |
+| `MaskSize`     | Mask Size     | Enum   | No          | `5` (default), `3`, or `Precise` — aperture of the distance approximation. `Precise` is exact (L2); OpenCV forces 3 for L1/C |
+
+| Output Port | Type   |
+|-------------|--------|
+| Image       | Mat    |
+| Distance    | Mat    |
+| MaxDistance | double |
+
+`Image` is the normalized 8-bit display map; `Distance` is the raw `CV_32F` distance map in pixels; `MaxDistance` is the largest distance found (0 when the image has no foreground).
 
 ---
 
