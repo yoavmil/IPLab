@@ -128,33 +128,37 @@ public static class FlowDefSerializer
                 Type         = type,
                 Parameters   = parameters,
                 Dependencies = (opDto.Dependencies ?? [])
-                    .Where(d => !skippedIds.Contains(d.OperatorId))
                     .Select(d => new Dependency(d.DependencyId, d.OperatorId)).ToList()
             });
         }
 
-        // Remove parameter source refs that pointed at skipped operators.
-        if (skippedIds.Count > 0)
-            for (int i = 0; i < operators.Count; i++)
-            {
-                var op = operators[i];
-                if (!op.Parameters.Any(p => p.Source is { } s && skippedIds.Contains(s.OperatorId)))
-                    continue;
-                operators[i] = new Operator
-                {
-                    Id           = op.Id,
-                    DisplayName  = op.DisplayName,
-                    Type         = op.Type,
-                    Parameters   = op.Parameters
-                        .Select(p => p.Source is { } s && skippedIds.Contains(s.OperatorId)
-                            ? p with { Source = null }
-                            : p)
-                        .ToList(),
-                    Dependencies = op.Dependencies
-                };
-            }
-
         var validOpIds = operators.Select(o => o.Id).ToHashSet();
+
+        // Remove parameter source refs and dependencies that point at operators missing
+        // from the flow — skipped unknown types above, or stale edges referencing
+        // operators that no longer exist in the file.
+        for (int i = 0; i < operators.Count; i++)
+        {
+            var op = operators[i];
+            bool staleSource = op.Parameters.Any(p => p.Source is { } s && !validOpIds.Contains(s.OperatorId));
+            bool staleDep    = op.Dependencies.Any(d => !validOpIds.Contains(d.OperatorId));
+            if (!staleSource && !staleDep)
+                continue;
+            operators[i] = new Operator
+            {
+                Id           = op.Id,
+                DisplayName  = op.DisplayName,
+                Type         = op.Type,
+                Parameters   = op.Parameters
+                    .Select(p => p.Source is { } s && !validOpIds.Contains(s.OperatorId)
+                        ? p with { Source = null }
+                        : p)
+                    .ToList(),
+                Dependencies = op.Dependencies
+                    .Where(d => validOpIds.Contains(d.OperatorId))
+                    .ToList()
+            };
+        }
 
         var opLayouts = (dto.Operators ?? [])
             .Where(o => o.X.HasValue && o.Y.HasValue && validOpIds.Contains(o.Id))
@@ -163,7 +167,7 @@ public static class FlowDefSerializer
         var depLayouts = (dto.Operators ?? [])
             .Where(o => validOpIds.Contains(o.Id))
             .SelectMany(o => o.Dependencies ?? [])
-            .Where(d => d.SourceSide.HasValue && d.TargetSide.HasValue && !skippedIds.Contains(d.OperatorId))
+            .Where(d => d.SourceSide.HasValue && d.TargetSide.HasValue && validOpIds.Contains(d.OperatorId))
             .Select(d => new DependencyLayout(d.DependencyId, d.SourceSide!.Value, d.TargetSide!.Value));
 
         return new Flow(new FlowDef(operators), new FlowLayout(opLayouts, depLayouts));

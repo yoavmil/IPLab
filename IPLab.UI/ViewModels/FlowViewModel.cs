@@ -161,6 +161,12 @@ public class FlowViewModel
             .ToList())
             Connections.Remove(conn);
 
+        // Strip dependency entries that reference the deleted node, otherwise they
+        // are saved as stale edges pointing at an operator that no longer exists.
+        foreach (var n in Nodes)
+            foreach (var dep in n.Dependencies.Where(d => d.OperatorId == node.Id).ToList())
+                n.Dependencies.Remove(dep);
+
         Nodes.Remove(node);
 
         foreach (var n in toRebuild)
@@ -348,7 +354,10 @@ public class FlowViewModel
             foreach (var op in flow.Operators)
                 foreach (var dep in op.Dependencies)
                 {
-                    var candidate = levels[dep.OperatorId] + 1;
+                    // Dependencies can reference operators missing from the flow
+                    // (stale edges in hand-edited or older files) — skip them.
+                    if (!levels.TryGetValue(dep.OperatorId, out var depLevel)) continue;
+                    var candidate = depLevel + 1;
                     if (candidate > levels[op.Id]) { levels[op.Id] = candidate; changed = true; }
                 }
         }

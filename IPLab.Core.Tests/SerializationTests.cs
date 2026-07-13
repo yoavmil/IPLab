@@ -97,6 +97,37 @@ public class SerializationTests
     }
 
     [Fact]
+    public void Deserialize_DependencyOnMissingOperator_IsPruned()
+    {
+        // A deleted node can leave a stale dependency edge behind in saved files;
+        // deserialization must drop it rather than let graph building crash later.
+        const string json = """
+        {
+          "operators": [
+            {
+              "id": "O2",
+              "displayName": "ToGray",
+              "type": "ConvertToGrayscale",
+              "parameters": [
+                { "name": "Image", "source": { "operatorId": "O5", "port": "Image" } },
+                { "name": "Method", "value": "Luminance" }
+              ],
+              "dependencies": [
+                { "dependencyId": "D_O5_O2", "operatorId": "O5" }
+              ]
+            }
+          ]
+        }
+        """;
+
+        var flow = FlowDefSerializer.Deserialize(json, OperatorRegistry.CreateDefault());
+
+        var op = flow.Def.Operators.Single();
+        Assert.Empty(op.Dependencies);
+        Assert.Null(op.Parameters.Single(p => p.Name == "Image").Source);
+    }
+
+    [Fact]
     public void Deserialize_EmptyObject_ReturnsEmptyFlow()
     {
         var flow = FlowDefSerializer.Deserialize("{}", OperatorRegistry.CreateDefault());
