@@ -34,6 +34,7 @@
 - [FindStripeEdges](#findstripeedges) — find N strongest 1D edges along a rotated stripe (caliper-style)
 - [DetectLinearEdge](#detectlinearedge) — fit a sub-pixel straight line to a single prominent edge within a rotated ROI
 - [TemplateMatch](#templatematch) — find every occurrence of a selected visual pattern
+- [Watershed](#watershed) — marker-based segmentation that splits touching objects (classic coin counting)
 
 ## Calibration
 - [DistortionCalibration](#distortioncalibration) — detect a checkerboard and build a sparse corner-correspondence calibration file
@@ -281,11 +282,11 @@ Supports [ROI](#roi). When an ROI is set, detection runs only within that region
 | Key         | Label                | Type   | Connectable | Description                                        |
 |-------------|----------------------|--------|-------------|----------------------------------------------------|
 | `Image`     | Image                | Object | Yes         | Single-channel input Mat                           |
-| `MinDist`   | Min Distance         | Double | No          | Minimum distance between detected circle centers   |
-| `Param1`    | Canny Threshold      | Double | No          | Canny edge detector upper threshold                |
-| `Param2`    | Accumulator Thresh   | Double | No          | Accumulator threshold — lower values detect more circles |
-| `MinRadius` | Min Radius           | Int    | No          | Minimum circle radius in pixels                    |
-| `MaxRadius` | Max Radius           | Int    | No          | Maximum circle radius in pixels                    |
+| `MinDist`   | Min Distance         | Double | No          | Minimum distance between detected circle centers (default 20) |
+| `Param1`    | Canny Threshold      | Double | No          | Canny edge detector upper threshold (default 100)  |
+| `Param2`    | Accumulator Thresh   | Double | No          | Accumulator threshold — lower values detect more circles (default 30) |
+| `MinRadius` | Min Radius           | Int    | No          | Minimum circle radius in pixels (default 0)        |
+| `MaxRadius` | Max Radius           | Int    | No          | Maximum circle radius in pixels (default 0 = unbounded) |
 
 | Output Port | Type            |
 |-------------|-----------------|
@@ -303,7 +304,7 @@ Supports [ROI](#roi). When an ROI is set, detection runs only within that region
 |----------------------|-----------------------|--------|-------------|-------------------------------------------------------------------|
 | `Image`              | Image                 | Object | Yes         | Single-channel input Mat                                          |
 | `Polarity`           | Polarity              | Enum   | No          | `Light on Dark` (default) or `Dark on Light`                      |
-| `MinCircularity`     | Min Circularity       | Double | No          | Minimum circularity score (0–1); higher = rounder                 |
+| `MinCircularity`     | Min Circularity       | Double | No          | Minimum circularity score, exclusive of 0 (0.01–1); higher = rounder |
 | `MinArea`            | Min Area (px²)        | Double | No          | Minimum blob area in pixels²                                      |
 | `MaxArea`            | Max Area (px²)        | Double | No          | Maximum blob area in pixels²                                      |
 | `MinDistBetweenBlobs`| Min Dist Between Blobs| Double | No          | Minimum distance between blob centers in pixels                   |
@@ -464,6 +465,31 @@ find rotated versions of the pattern. The input and template channels must match
 The template editor opens on the operator's current input image. Run the flow first, then select the
 template region, add or delete mask rectangles as needed, and save it. The saved template path is
 assigned to the operator automatically.
+
+---
+
+## Watershed
+
+Marker-based watershed segmentation (`Cv2.Watershed`): grows labeled seed regions outward until they meet the true object boundaries, splitting objects that touch or overlap — the classic coin-counting technique. The operator prepares the markers the same way as the OpenCV tutorial: input labels are shifted by +1 so unlabeled pixels become sure background (label 1), the foreground `Mask` is dilated to form the sure-background boundary, and the uncertain band in between is set to 0 for watershed to resolve.
+
+Typical flow: `Threshold` (Otsu) → `Morphology` (Open) → `DistanceTransform` → `Threshold` (fixed, ~178 = 70% of max distance) → `ConnectedComponents`, then wire the original image, the opened mask, and the `Labels` output into this operator.
+
+See also: [Image Segmentation with Watershed Algorithm – OpenCV Python](https://www.geeksforgeeks.org/computer-vision/image-segmentation-with-watershed-algorithm-opencv-python/) for a worked walkthrough of the same marker-based technique.
+
+| Key                  | Label               | Type   | Connectable | Description                                                                             |
+|----------------------|---------------------|--------|-------------|------------------------------------------------------------------------------------------|
+| `Image`              | Image               | Object | Yes         | Input Mat (8-bit; color, or grayscale which is promoted to BGR internally)                 |
+| `Markers`            | Markers             | Object | Yes         | `CV_32S` seed label map — 0 = background, 1..N = seeds (the `Labels` output of ConnectedComponents) |
+| `Mask`               | Mask                | Object | Yes         | Binary single-channel foreground mask the seeds were derived from                          |
+| `BackgroundDilation` | Background Dilation | Int    | No          | 3×3 dilation iterations applied to `Mask` to form the sure-background border (default 3)   |
+
+| Output Port | Type       |
+|-------------|------------|
+| Contours    | Point[][]  |
+| Labels      | Mat        |
+| Count       | int        |
+
+`Contours` is one polygon per separated object, extracted directly from the final label map (same shape and convention as [FindContours](#findcontours)'s output — draw or measure it the same way). `Labels` is the final `CV_32S` label map using the OpenCV convention (−1 = boundary, 1 = background, 2..N+1 = objects); `Count` is the number of seed regions.
 
 ---
 

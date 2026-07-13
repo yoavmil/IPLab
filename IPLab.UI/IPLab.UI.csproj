@@ -19,4 +19,10 @@
     <ProjectReference Include="..\common\Log\Log.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Examples\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

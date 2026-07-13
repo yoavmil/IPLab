@@ -1,0 +1,630 @@
+{
+  "operators": [
+    {
+      "id": "O1",
+      "displayName": "LoadImage",
+      "type": "LoadImage",
+      "parameters": [
+        {
+          "name": "FilePaths",
+          "value": [
+            "Examples\\watershed_coins_01.jpg"
+          ]
+        },
+        {
+          "name": "ActiveIndex",
+          "value": 0
+        }
+      ],
+      "dependencies": [],
+      "x": 182,
+      "y": -77
+    },
+    {
+      "id": "O3",
+      "displayName": "ConvertToGrayscale",
+      "type": "ConvertToGrayscale",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O1",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Method",
+          "value": "Luminance"
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O1_O3",
+          "operatorId": "O1",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 163,
+      "y": 58
+    },
+    {
+      "id": "O4",
+      "displayName": "Threshold (Otsu)",
+      "type": "Threshold",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O3",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Method",
+          "value": "Otsu"
+        },
+        {
+          "name": "Type",
+          "value": "Binary"
+        },
+        {
+          "name": "Thresh",
+          "value": 128
+        },
+        {
+          "name": "AdaptiveMethod",
+          "value": "MeanC"
+        },
+        {
+          "name": "BlockSize",
+          "value": 11
+        },
+        {
+          "name": "C",
+          "value": 2
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O3_O4",
+          "operatorId": "O3",
+          "sourceSide": "right",
+          "targetSide": "top"
+        }
+      ],
+      "x": 345,
+      "y": 176
+    },
+    {
+      "id": "O13",
+      "displayName": "GaussianBlur",
+      "type": "GaussianBlur",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O3",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "KernelSize",
+          "value": 9
+        },
+        {
+          "name": "Sigma",
+          "value": 0
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O3_O13",
+          "operatorId": "O3",
+          "sourceSide": "left",
+          "targetSide": "top"
+        }
+      ],
+      "x": 17,
+      "y": 166
+    },
+    {
+      "id": "O11",
+      "displayName": "DetectCircles (HoughCircles)",
+      "type": "DetectCircles",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O13",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "MinDist",
+          "value": 30
+        },
+        {
+          "name": "Param1",
+          "value": 100
+        },
+        {
+          "name": "Param2",
+          "value": 30
+        },
+        {
+          "name": "MinRadius",
+          "value": 15
+        },
+        {
+          "name": "MaxRadius",
+          "value": 55
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O13_O11",
+          "operatorId": "O13",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 16,
+      "y": 752
+    },
+    {
+      "id": "O12",
+      "displayName": "DetectSimpleBlobs (on Distance Peaks)",
+      "type": "DetectSimpleBlobs",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O6",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Polarity",
+          "value": "Light on Dark"
+        },
+        {
+          "name": "MinCircularity",
+          "value": 0.8
+        },
+        {
+          "name": "MinArea",
+          "value": 50
+        },
+        {
+          "name": "MaxArea",
+          "value": 500000
+        },
+        {
+          "name": "MinDistBetweenBlobs",
+          "value": 5
+        },
+        {
+          "name": "MinThreshold",
+          "value": 10
+        },
+        {
+          "name": "MaxThreshold",
+          "value": 200
+        },
+        {
+          "name": "ThresholdStep",
+          "value": 5
+        },
+        {
+          "name": "MinRepeatability",
+          "value": 1
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O6_O12",
+          "operatorId": "O6",
+          "sourceSide": "right",
+          "targetSide": "top"
+        }
+      ],
+      "x": 648,
+      "y": 744
+    },
+    {
+      "id": "O9",
+      "displayName": "Morphology (Close)",
+      "type": "Morphology",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O4",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Operation",
+          "value": "Close"
+        },
+        {
+          "name": "KernelShape",
+          "value": "Ellipse"
+        },
+        {
+          "name": "KernelSize",
+          "value": 7
+        },
+        {
+          "name": "Iterations",
+          "value": 1
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O4_O9",
+          "operatorId": "O4",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 349,
+      "y": 258
+    },
+    {
+      "id": "O10",
+      "displayName": "Morphology (Open)",
+      "type": "Morphology",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O9",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Operation",
+          "value": "Open"
+        },
+        {
+          "name": "KernelShape",
+          "value": "Rect"
+        },
+        {
+          "name": "KernelSize",
+          "value": 5
+        },
+        {
+          "name": "Iterations",
+          "value": 1
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O9_O10",
+          "operatorId": "O9",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 355,
+      "y": 360
+    },
+    {
+      "id": "O6",
+      "displayName": "DistanceTransform",
+      "type": "DistanceTransform",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O10",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "DistanceType",
+          "value": "L2"
+        },
+        {
+          "name": "MaskSize",
+          "value": "5"
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O10_O6",
+          "operatorId": "O10",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 370,
+      "y": 455
+    },
+    {
+      "id": "O7",
+      "displayName": "Threshold (Distance Peaks)",
+      "type": "Threshold",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O6",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Method",
+          "value": "Fixed"
+        },
+        {
+          "name": "Type",
+          "value": "Binary"
+        },
+        {
+          "name": "Thresh",
+          "value": 100
+        },
+        {
+          "name": "AdaptiveMethod",
+          "value": "MeanC"
+        },
+        {
+          "name": "BlockSize",
+          "value": 11
+        },
+        {
+          "name": "C",
+          "value": 2
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O6_O7",
+          "operatorId": "O6",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 420,
+      "y": 546
+    },
+    {
+      "id": "O2",
+      "displayName": "ConnectedComponents (Seeds)",
+      "type": "ConnectedComponents",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O7",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Connectivity",
+          "value": "8"
+        },
+        {
+          "name": "OutputLabelImage",
+          "value": true
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O7_O2",
+          "operatorId": "O7",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 322,
+      "y": 642
+    },
+    {
+      "id": "O8",
+      "displayName": "Watershed",
+      "type": "Watershed",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O1",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Markers",
+          "source": {
+            "operatorId": "O2",
+            "port": "Labels"
+          }
+        },
+        {
+          "name": "Mask",
+          "source": {
+            "operatorId": "O10",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "BackgroundDilation",
+          "value": 3
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O2_O8",
+          "operatorId": "O2",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 382,
+      "y": 748
+    }
+  ]
+}
