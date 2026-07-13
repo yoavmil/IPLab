@@ -19,11 +19,11 @@ public class DetectCirclesOperator : IOperatorType
     public IReadOnlyList<ParameterDescriptor> ParameterSchema =>
     [
         new() { Name = "Image",     Label = "Image",              ConnectableType = typeof(Mat) },
-        new() { Name = "MinDist",   Label = "Min Distance",       Type = ParameterType.Double },
-        new() { Name = "Param1",    Label = "Canny Threshold",    Type = ParameterType.Double },
-        new() { Name = "Param2",    Label = "Accumulator Thresh", Type = ParameterType.Double },
-        new() { Name = "MinRadius", Label = "Min Radius",         Type = ParameterType.Int,},
-        new() { Name = "MaxRadius", Label = "Max Radius",         Type = ParameterType.Int,},
+        new() { Name = "MinDist",   Label = "Min Distance",       Type = ParameterType.Double, DefaultValue = 20.0,  Min = 1.0, Max = 9999.0 },
+        new() { Name = "Param1",    Label = "Canny Threshold",    Type = ParameterType.Double, DefaultValue = 100.0, Min = 1.0, Max = 1000.0 },
+        new() { Name = "Param2",    Label = "Accumulator Thresh", Type = ParameterType.Double, DefaultValue = 30.0,  Min = 1.0, Max = 1000.0 },
+        new() { Name = "MinRadius", Label = "Min Radius",         Type = ParameterType.Int,    DefaultValue = 0,     Min = 0.0, Max = 9999.0 },
+        new() { Name = "MaxRadius", Label = "Max Radius",         Type = ParameterType.Int,    DefaultValue = 0,     Min = 0.0, Max = 9999.0 },
         ..RoiParameters.Schema,
     ];
     /// <inheritdoc/>
@@ -33,11 +33,11 @@ public class DetectCirclesOperator : IOperatorType
     public IReadOnlyDictionary<string, object?> Execute(IReadOnlyDictionary<string, object?> parameters)
     {
         var image     = (Mat)parameters["Image"]!;
-        var minDist   = Convert.ToDouble(parameters["MinDist"]);
-        var param1    = Convert.ToDouble(parameters["Param1"]);
-        var param2    = Convert.ToDouble(parameters["Param2"]);
-        var minRadius = Convert.ToInt32(parameters["MinRadius"]);
-        var maxRadius = Convert.ToInt32(parameters["MaxRadius"]);
+        var minDist   = Convert.ToDouble(parameters.GetValueOrDefault("MinDist")   ?? 20.0);
+        var param1    = Convert.ToDouble(parameters.GetValueOrDefault("Param1")    ?? 100.0);
+        var param2    = Convert.ToDouble(parameters.GetValueOrDefault("Param2")    ?? 30.0);
+        var minRadius = Convert.ToInt32(parameters.GetValueOrDefault("MinRadius")  ?? 0);
+        var maxRadius = Convert.ToInt32(parameters.GetValueOrDefault("MaxRadius")  ?? 0);
 
         var roi = RoiParameters.Extract(parameters);
         using var warped = roi is { Angle: not 0.0 } ? RoiParameters.WarpForRoi(image, roi) : null;
