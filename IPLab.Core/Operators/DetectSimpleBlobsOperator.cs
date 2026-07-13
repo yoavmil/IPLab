@@ -21,7 +21,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
         new() { Name = "Image",              Label = "Image",                ConnectableType = typeof(Mat) },
         new() { Name = "Polarity",           Label = "Polarity",             Type = ParameterType.Enum,
                 DefaultValue = "Light on Dark", Options = ["Light on Dark", "Dark on Light"] },
-        new() { Name = "MinCircularity",     Label = "Min Circularity",      Type = ParameterType.Double, DefaultValue = 0.8,   Min = 0.0, Max = 1.0 },
+        new() { Name = "MinCircularity",     Label = "Min Circularity",      Type = ParameterType.Double, DefaultValue = 0.8,   Min = 0.01, Max = 1.0 },
         new() { Name = "MinArea",            Label = "Min Area (px²)",       Type = ParameterType.Double, DefaultValue = 50.0   },
         new() { Name = "MaxArea",            Label = "Max Area (px²)",       Type = ParameterType.Double, DefaultValue = 50000.0 },
         new() { Name = "MinDistBetweenBlobs",Label = "Min Dist Between Blobs",Type = ParameterType.Double, DefaultValue = 10.0  },
@@ -39,7 +39,9 @@ public class DetectSimpleBlobsOperator : IOperatorType
     {
         var image               = (Mat)parameters["Image"]!;
         var polarity            = (string?)parameters.GetValueOrDefault("Polarity") ?? "Light on Dark";
-        var minCircularity      = (float)Convert.ToDouble(parameters["MinCircularity"]);
+        // OpenCV's native constructor requires 0 < minCircularity — clamp defensively since
+        // older saved flows may still carry a literal 0.0 from before the schema Min was raised.
+        var minCircularity      = Math.Max(0.01f, (float)Convert.ToDouble(parameters["MinCircularity"]));
         var minArea             = (float)Convert.ToDouble(parameters["MinArea"]);
         var maxArea             = (float)Convert.ToDouble(parameters["MaxArea"]);
         var minDistBetweenBlobs = (float)Convert.ToDouble(parameters["MinDistBetweenBlobs"]);
