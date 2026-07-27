@@ -17,6 +17,22 @@
 
 ## IPLab (UI project)
 
+- **Bug: optional display-image toggle doesn't render in Inspector** — several operators expose
+  an optional bool parameter that gates production of a display image (e.g.
+  `ConnectedComponents.OutputLabelImage`, `CircleFit.OutputDebugImage`), wired to an output port
+  with `IsDisplayImage = true`. When the user turns the toggle on in the settings panel and
+  re-runs, the newly-produced image still doesn't show up in the Inspector. Investigate whether
+  the Inspector only picks the `IsDisplayImage` port once at node creation (before a real Mat
+  exists) rather than re-checking after each run, or whether it caches a "no image" state for
+  that port and never refreshes it once the value transitions from `null` to a real `Mat`.
+
+- **Bool parameters should render as checkboxes, not True/False text** — the settings panel has
+  no dedicated control for `ParameterType.Bool`; it falls through to the generic text box, so
+  `ParameterEditViewModel.ValueText` shows/parses the literal string `"True"`/`"False"`
+  (`ParameterEditViewModel.cs`, the `bool.TryParse(ValueText, ...)` branch). Add a checkbox
+  control bound directly to the bool value for this parameter type instead of round-tripping
+  through text.
+
 - **Save inspector image to file** — add a "Save image…" button or right-click context menu item in the inspector image panel. Opens a `SaveFileDialog` filtered to JPEG and PNG. Saves the currently displayed `BitmapSource` (the operator's display-image output, without overlay shapes) to the chosen path. The default filename should include the operator display name and a timestamp.
 
 - **FPS counter in status bar during continuous run** — while `IsRunningContinuous` is active, replace or augment the status bar text at the bottom right with a live FPS readout (e.g. "12 fps"). Measure wall-clock time between consecutive `UpdateSelectedImage` calls and display a rolling average. Hide the counter when continuous run stops.
@@ -104,6 +120,15 @@
   If a parameter value is an array (e.g. a list of points or thresholds passed as a literal),
   serialization will store it but deserialization will not reconstruct the correct CLR array type.
   Extend `CoerceValue` and the `ParameterType` enum to cover array cases, and add a round-trip test.
+
+- **`LoopStart`: optional `IndexBegin`/`IndexEnd` parameters to override the derived range** —
+  currently the iterated range is always `0..Count-1`, where `Count` comes entirely from `Source`
+  (`Mat.Rows` or collection length; see `LoopStartOperator.GetCount`). Add two optional int
+  parameters, `IndexBegin`/`IndexEnd` (default `-1` = unset, use the full derived range), that when
+  set clip the iteration to `[IndexBegin, IndexEnd]` instead. Motivating case: `Stats`/`Centroids`
+  from `ConnectedComponentsWithStats` always have row 0 = the background component — looping from
+  `IndexBegin=1` lets a flow skip it declaratively instead of every loop-body script special-casing
+  `i == 0`.
 
 
 ## Loop Groups

@@ -1,0 +1,448 @@
+{
+  "operators": [
+    {
+      "id": "O1",
+      "displayName": "LoadImage",
+      "type": "LoadImage",
+      "parameters": [
+        {
+          "name": "FilePaths",
+          "value": [
+            "TestImages/10x10.png"
+          ]
+        },
+        {
+          "name": "ActiveIndex",
+          "value": 0
+        }
+      ],
+      "dependencies": [],
+      "x": 51,
+      "y": 26
+    },
+    {
+      "id": "O2",
+      "displayName": "ConvertToGrayscale",
+      "type": "ConvertToGrayscale",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O1",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Method",
+          "value": "Luminance"
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O1_O2",
+          "operatorId": "O1",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 48,
+      "y": 114
+    },
+    {
+      "id": "O5",
+      "displayName": "Morphology",
+      "type": "Morphology",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O2",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Operation",
+          "value": "Close"
+        },
+        {
+          "name": "KernelShape",
+          "value": "Rect"
+        },
+        {
+          "name": "KernelSize",
+          "value": 5
+        },
+        {
+          "name": "Iterations",
+          "value": 1
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O2_O5",
+          "operatorId": "O2",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 82,
+      "y": 228
+    },
+    {
+      "id": "O4",
+      "displayName": "Threshold",
+      "type": "Threshold",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O5",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Method",
+          "value": "Otsu"
+        },
+        {
+          "name": "Type",
+          "value": "BinaryInv"
+        },
+        {
+          "name": "Thresh",
+          "value": 128
+        },
+        {
+          "name": "AdaptiveMethod",
+          "value": "MeanC"
+        },
+        {
+          "name": "BlockSize",
+          "value": 11
+        },
+        {
+          "name": "C",
+          "value": 2
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O5_O4",
+          "operatorId": "O5",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 80,
+      "y": 345
+    },
+    {
+      "id": "O3",
+      "displayName": "ConnectedComponents",
+      "type": "ConnectedComponents",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O4",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "Connectivity",
+          "value": "8"
+        },
+        {
+          "name": "OutputLabelImage",
+          "value": true
+        },
+        {
+          "name": "RoiCX",
+          "value": 500
+        },
+        {
+          "name": "RoiCY",
+          "value": 300
+        },
+        {
+          "name": "RoiW",
+          "value": 800
+        },
+        {
+          "name": "RoiH",
+          "value": 600
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O4_O3",
+          "operatorId": "O4",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 51,
+      "y": 450
+    },
+    {
+      "id": "O6",
+      "displayName": "LoopStart",
+      "type": "LoopStart",
+      "parameters": [
+        {
+          "name": "Source",
+          "source": {
+            "operatorId": "O3",
+            "port": "Stats"
+          }
+        },
+        {
+          "name": "Index",
+          "value": 0
+        },
+        {
+          "name": "Mode",
+          "value": "Serial"
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O3_O6",
+          "operatorId": "O3",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 79,
+      "y": 550
+    },
+    {
+      "id": "O9",
+      "displayName": "CSharpScript",
+      "type": "CSharpScript",
+      "parameters": [
+        {
+          "name": "ScriptPath",
+          "value": "TestFlows/CC_loop.cs"
+        },
+        {
+          "name": "In1",
+          "source": {
+            "operatorId": "O6",
+            "port": "Index"
+          }
+        },
+        {
+          "name": "In2",
+          "source": {
+            "operatorId": "O3",
+            "port": "Stats"
+          }
+        },
+        {
+          "name": "In3",
+          "value": ""
+        },
+        {
+          "name": "In4",
+          "value": ""
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O6_O9",
+          "operatorId": "O6",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 424,
+      "y": 606
+    },
+    {
+      "id": "O8",
+      "displayName": "CircleFit",
+      "type": "CircleFit",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O2",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "CenterX",
+          "source": {
+            "operatorId": "O9",
+            "port": "Out1"
+          }
+        },
+        {
+          "name": "CenterY",
+          "source": {
+            "operatorId": "O9",
+            "port": "Out2"
+          }
+        },
+        {
+          "name": "RadiusMin",
+          "source": {
+            "operatorId": "O9",
+            "port": "Out3"
+          }
+        },
+        {
+          "name": "RadiusMax",
+          "source": {
+            "operatorId": "O9",
+            "port": "Out4"
+          }
+        },
+        {
+          "name": "StripeCount",
+          "value": 36
+        },
+        {
+          "name": "StripeWidth",
+          "value": 10
+        },
+        {
+          "name": "FilterSize",
+          "value": 5
+        },
+        {
+          "name": "Threshold",
+          "value": "Auto"
+        },
+        {
+          "name": "ThresholdValue",
+          "value": 10
+        },
+        {
+          "name": "Polarity",
+          "value": "DarkToBright"
+        },
+        {
+          "name": "EdgeSelect",
+          "value": "Strongest"
+        },
+        {
+          "name": "Consensus",
+          "value": 0.9
+        },
+        {
+          "name": "MinCircularity",
+          "value": 0.9
+        },
+        {
+          "name": "OutputDebugImage",
+          "value": true
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O9_O8",
+          "operatorId": "O9",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 434,
+      "y": 721
+    },
+    {
+      "id": "O7",
+      "displayName": "LoopEnd",
+      "type": "LoopEnd",
+      "parameters": [
+        {
+          "name": "Index",
+          "source": {
+            "operatorId": "O6",
+            "port": "Index"
+          }
+        },
+        {
+          "name": "In1",
+          "source": {
+            "operatorId": "O8",
+            "port": "Center"
+          }
+        },
+        {
+          "name": "In2",
+          "source": {
+            "operatorId": "O8",
+            "port": "Circles"
+          }
+        },
+        {
+          "name": "In3",
+          "source": {
+            "operatorId": "O8",
+            "port": "Radius"
+          }
+        },
+        {
+          "name": "In4",
+          "value": ""
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O8_O7",
+          "operatorId": "O8",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 87,
+      "y": 820
+    }
+  ]
+}

@@ -23,6 +23,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- TestFlows/*.cs are CSharpScript operator fixtures loaded at runtime via Roslyn
+         scripting, not project source — exclude them from normal compilation. -->
+    <Compile Remove="TestFlows\**\*.cs" />
+    <None Include="TestFlows\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="TestImages\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

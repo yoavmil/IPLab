@@ -33,6 +33,7 @@
 - [FindContours](#findcontours) — find contours in a binary image with built-in filter/repair
 - [FindStripeEdges](#findstripeedges) — find N strongest 1D edges along a rotated stripe (caliper-style)
 - [DetectLinearEdge](#detectlinearedge) — fit a sub-pixel straight line to a single prominent edge within a rotated ROI
+- [CircleFit](#circlefit) — fit a sub-pixel circle from radial edge-detection stripes around an estimated center
 - [TemplateMatch](#templatematch) — find every occurrence of a selected visual pattern
 - [Watershed](#watershed) — marker-based segmentation that splits touching objects (classic coin counting)
 
@@ -424,6 +425,54 @@ Supports [ROI](#roi).
 | Points      | Point2f[]     | Per-stripe inlier edge positions sorted from one end of the ROI to the other |
 | Score       | double[]      | Gradient response strength at each inlier stripe; parallel to Points |
 | Found       | bool          | True when inlier fraction ≥ Min Score |
+
+---
+
+## CircleFit
+
+Finds a sub-pixel circle around an estimated center. `StripeCount` radial stripes, evenly spaced around the full circle, each scan from `RadiusMin` to `RadiusMax` and call `FindStripeEdgesOperator` internally to locate one edge candidate. The resulting edge points are fitted with an algebraic least-squares (Kasa) circle fit, refined by iterative consensus trimming: each round re-fits, ranks all candidate points by residual to the latest fit, and keeps the best `Consensus` fraction, repeating until the kept set stabilizes. `Circularity` is one minus the RMS radial error of the final inlier points divided by the fitted radius (1 = perfectly round), computed after outliers are trimmed away.
+
+Does not support [ROI](#roi) — the search region is the ring between Radius Min and Radius Max around Center, not a rectangle.
+
+| Key                | Label             | Type   | Connectable | Description |
+|--------------------|-------------------|--------|-------------|-------------|
+| `Image`            | Image             | Object | Yes (Mat)   | Single-channel (grayscale) input Mat |
+| `CenterX`          | Center X          | Double | Yes         | X coordinate of the estimated circle center |
+| `CenterY`          | Center Y          | Double | Yes         | Y coordinate of the estimated circle center |
+| `RadiusMin`        | Radius Min        | Double | Yes         | Inner radius of the radial search range |
+| `RadiusMax`        | Radius Max        | Double | Yes         | Outer radius of the radial search range |
+| `StripeCount`      | Stripe Count      | Int    | No          | Number of radial spokes evenly spaced around the circle; min 3 (default 12) |
+| `StripeWidth`      | Stripe Width      | Int    | No          | Tangential width of each spoke in pixels (default 10) |
+| `FilterSize`       | Filter Size       | Int    | No          | Box-difference derivative kernel width; min 2 (default 5) |
+| `Threshold`        | Threshold         | Enum   | No          | `Manual` (default) or `Auto` (Otsu on the gradient distribution) |
+| `ThresholdValue`   | Threshold Value   | Double | No          | Minimum gradient response; shown when Threshold = Manual (default 10) |
+| `Polarity`         | Polarity          | Enum   | No          | Scan direction is outward (Radius Min → Radius Max). `DarkToBright` (default) — dark near the inner radius, bright near the outer radius |
+| `EdgeSelect`       | Edge Select       | Enum   | No          | Which edge to pick per spoke: `Strongest` (default), `First` (nearest Radius Min), `Last` (nearest Radius Max) |
+| `Consensus`        | Consensus         | Double | No          | Fraction [0.1–1] of spoke hits kept as inliers after trimming (default 0.8) |
+| `MinCircularity`   | Min Circularity   | Double | No          | Minimum circularity for Found = true (default 0.5) |
+| `OutputDebugImage` | Output Debug Image| Bool   | No          | When `true` (default `false`), produce the `DebugImage` output. Leave off for batch use to skip the drawing cost. |
+
+| Output Port | Type            | Description |
+|-------------|-----------------|-------------|
+| Center      | Point2f         | Fitted circle center in full-image coordinates |
+| Radius      | double          | Fitted circle radius |
+| Circularity | double          | One minus the RMS radial error of the inlier points divided by the fitted radius (1 = perfectly round); computed on inliers only. See below. |
+| Circles     | CircleSegment[] | Zero or one detected circle, matching Center/Radius |
+| Points      | Point2f[]       | Final inlier spoke-edge points used in the fit |
+| Found       | bool            | True when at least 3 inliers survive trimming and Circularity ≥ Min Circularity |
+| DebugImage  | Mat             | BGR image (only when `OutputDebugImage = true`): every spoke's stripe outline in gray, each detected edge point in green (kept inlier) or red (rejected outlier), and the fitted circle in blue |
+
+`Circularity` formula, over the $N$ inlier points $p_i$ remaining after consensus trimming, with fitted center $c$ and radius $R$:
+
+$$
+\text{residual}_i = \left| \, \lVert p_i - c \rVert - R \, \right|
+$$
+
+$$
+\text{Circularity} = \max\left(0, \ 1 - \frac{\sqrt{\dfrac{1}{N}\sum_{i=1}^{N} \text{residual}_i^2}}{R}\right)
+$$
+
+This is a heuristic relative-error score, not a formula with a geometric proof behind it. It penalizes the RMS radial deviation of the inliers as a fraction of the fitted radius, so the same absolute pixel error counts for less at a larger radius.
 
 ---
 
