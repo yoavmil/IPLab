@@ -14,6 +14,7 @@ public class ParameterEditViewModel : ViewModelBase
     public bool                       CanBeWired      { get; }
     public bool                       IsEnum       => Type == ParameterType.Enum;
     public bool                       IsStringList => Type == ParameterType.StringList;
+    public bool                       IsBool       => Type == ParameterType.Bool;
 
     public ObservableCollection<string> FileList { get; } = [];
     public string FileListSummary => $"{FileList.Count} file(s)";
@@ -62,6 +63,13 @@ public class ParameterEditViewModel : ViewModelBase
         set { _selectedOption = value; RaisePropertyChanged(); }
     }
 
+    private bool _boolValue;
+    public bool BoolValue
+    {
+        get => _boolValue;
+        set { _boolValue = value; RaisePropertyChanged(); }
+    }
+
     public ParameterEditViewModel(ParameterDescriptor schema, ParameterValue? value,
                                    IEnumerable<SourceRefViewModel> availableSources)
     {
@@ -91,6 +99,15 @@ public class ParameterEditViewModel : ViewModelBase
             {
                 if (raw is string[] arr)
                     foreach (var path in arr) FileList.Add(path);
+            }
+            else if (Type == ParameterType.Bool)
+            {
+                _boolValue = raw switch
+                {
+                    bool b   => b,
+                    string s => bool.TryParse(s, out var parsed) && parsed,
+                    _        => false
+                };
             }
             else
             {
@@ -144,7 +161,7 @@ public class ParameterEditViewModel : ViewModelBase
         ParameterType.Double => double.TryParse(ValueText, System.Globalization.NumberStyles.Any,
                                     System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0.0,
         ParameterType.Int    => int.TryParse(ValueText, out var i) ? i : 0,
-        ParameterType.Bool   => bool.TryParse(ValueText, out var b) ? b : false,
+        ParameterType.Bool   => BoolValue,
         _                    => ValueText
     };
 }

@@ -365,7 +365,7 @@
                                                     </ComboBox.Style>
                                                 </ComboBox>
 
-                                                <!-- Not wired + not enum + not stringlist: free text -->
+                                                <!-- Not wired + not enum + not stringlist + not bool: free text -->
                                                 <TextBox Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}"
                                                          Background="#1E1E1E"
                                                          Foreground="#DCDCDC"
@@ -379,6 +379,7 @@
                                                                         <Condition Binding="{Binding IsWired}"       Value="False" />
                                                                         <Condition Binding="{Binding IsEnum}"        Value="False" />
                                                                         <Condition Binding="{Binding IsStringList}"  Value="False" />
+                                                                        <Condition Binding="{Binding IsBool}"        Value="False" />
                                                                     </MultiDataTrigger.Conditions>
                                                                     <Setter Property="Visibility" Value="Visible" />
                                                                 </MultiDataTrigger>
@@ -386,6 +387,25 @@
                                                         </Style>
                                                     </TextBox.Style>
                                                 </TextBox>
+
+                                                <!-- Not wired + bool: checkbox -->
+                                                <CheckBox IsChecked="{Binding BoolValue}"
+                                                          VerticalAlignment="Center">
+                                                    <CheckBox.Style>
+                                                        <Style TargetType="CheckBox">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding IsWired}" Value="False" />
+                                                                        <Condition Binding="{Binding IsBool}"  Value="True" />
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </CheckBox.Style>
+                                                </CheckBox>
 
                                                 <!-- Not wired + stringlist: file count (managed via thumbnail strip) -->
                                                 <TextBlock Foreground="#888888" VerticalAlignment="Center"

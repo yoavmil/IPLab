@@ -17,13 +17,6 @@
 
 ## IPLab (UI project)
 
-- **Bool parameters should render as checkboxes, not True/False text** — the settings panel has
-  no dedicated control for `ParameterType.Bool`; it falls through to the generic text box, so
-  `ParameterEditViewModel.ValueText` shows/parses the literal string `"True"`/`"False"`
-  (`ParameterEditViewModel.cs`, the `bool.TryParse(ValueText, ...)` branch). Add a checkbox
-  control bound directly to the bool value for this parameter type instead of round-tripping
-  through text.
-
 - **Save inspector image to file** — add a "Save image…" button or right-click context menu item in the inspector image panel. Opens a `SaveFileDialog` filtered to JPEG and PNG. Saves the currently displayed `BitmapSource` (the operator's display-image output, without overlay shapes) to the chosen path. The default filename should include the operator display name and a timestamp.
 
 - **FPS counter in status bar during continuous run** — while `IsRunningContinuous` is active, replace or augment the status bar text at the bottom right with a live FPS readout (e.g. "12 fps"). Measure wall-clock time between consecutive `UpdateSelectedImage` calls and display a rolling average. Hide the counter when continuous run stops.
