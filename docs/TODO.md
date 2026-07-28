@@ -35,15 +35,6 @@
   applied consistently across all shape types so nothing ends up newly mismatched relative to
   the others. Verify with a live screenshot against a known hard-edge test image after fixing.
 
-- **Bug: optional display-image toggle doesn't render in Inspector** — several operators expose
-  an optional bool parameter that gates production of a display image (e.g.
-  `ConnectedComponents.OutputLabelImage`, `CircleFit.OutputDebugImage`), wired to an output port
-  with `IsDisplayImage = true`. When the user turns the toggle on in the settings panel and
-  re-runs, the newly-produced image still doesn't show up in the Inspector. Investigate whether
-  the Inspector only picks the `IsDisplayImage` port once at node creation (before a real Mat
-  exists) rather than re-checking after each run, or whether it caches a "no image" state for
-  that port and never refreshes it once the value transitions from `null` to a real `Mat`.
-
 - **Bool parameters should render as checkboxes, not True/False text** — the settings panel has
   no dedicated control for `ParameterType.Bool`; it falls through to the generic text box, so
   `ParameterEditViewModel.ValueText` shows/parses the literal string `"True"`/`"False"`

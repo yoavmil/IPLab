@@ -288,9 +288,42 @@ public class InspectorViewModel : ViewModelBase
         foreach (var id in _layersCache.Keys.Where(id => !existingIds.Contains(id)).ToList())
             _layersCache.Remove(id);
 
-        foreach (var layers in _layersCache.Values)
+        var edges = ConnectionEdges(flow).ToList();
+
+        foreach (var id in _layersCache.Keys.ToList())
+        {
+            var layers = _layersCache[id];
+
+            // Evict this node's cached layer list if either the set of its own
+            // display-image ports with a live bitmap, or the set of ancestor
+            // (operatorId, port) pairs with a live bitmap, no longer matches what the list
+            // was built with — an optional "produce image" toggle flipped either direction,
+            // on this node or anywhere in its ancestor chain. UpdateOverlayLayers rebuilds
+            // the entry via BuildLayersForNode on the next cache miss.
+            var cachedOwnPorts = layers.Where(l => l.IsOwnLayer).Select(l => l.Port).ToHashSet();
+            var currentOwnPorts = _precomputedImages.Keys
+                .Where(k => k.Id == id)
+                .Select(k => k.Port)
+                .ToHashSet();
+
+            var cachedAncestorLayers = layers.Where(l => !l.IsOwnLayer)
+                .Select(l => (l.OperatorId, l.Port)).ToHashSet();
+            var ancestorIds = FlowGraph.GetAncestors(id, edges);
+            var currentAncestorLayers = _precomputedImages.Keys
+                .Where(k => ancestorIds.Contains(k.Id))
+                .Select(k => (k.Id, k.Port))
+                .ToHashSet();
+
+            if (!cachedOwnPorts.SetEquals(currentOwnPorts) ||
+                !cachedAncestorLayers.SetEquals(currentAncestorLayers))
+            {
+                _layersCache.Remove(id);
+                continue;
+            }
+
             foreach (var layer in layers)
                 layer.Image = _precomputedImages.GetValueOrDefault((layer.OperatorId, layer.Port));
+        }
     }
 
     private void UpdateOverlayLayers(FlowViewModel? flow)
