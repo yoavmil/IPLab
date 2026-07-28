@@ -17,6 +17,24 @@
 
 ## IPLab (UI project)
 
+- **Bug: Inspector overlays are shifted by half a pixel from the true image content** —
+  clearly visible when overlaying a detected edge (e.g. `DetectLinearEdge`) on the edge of a
+  box: the drawn line sits about half a pixel off from where the edge actually is. Root cause:
+  `IPLab.Core` reports coordinates in the standard CV pixel-center convention (pixel index `i`'s
+  sample sits *at* continuous coordinate `i`) — confirmed bias-free by
+  `DetectLinearEdgeOperatorTests.Symmetry_Angle0Vs180_SameEdgeX`, which shows a hard step edge
+  between dark pixel 99 and light pixel 100 is reported at exactly `x=99.5`, zero measurable
+  error. But the Inspector's image (`3rd/RControls/Themes/Generic.xaml`'s `PART_MainImage`,
+  `Stretch="None"`, no explicit `Canvas.Left`/`Top`) renders using WPF's native pixel-corner
+  convention, where pixel index `i` occupies the box `[i, i+1)` — so its visual center is at
+  `i + 0.5`, not `i`. Every `ImageViewer.Draw*` call in `InspectorControl.xaml.cs` (circles,
+  crosses, rectangles, lines, polygons) passes the raw CV coordinate straight through with no
+  compensating `+0.5`, so every overlay shape is drawn half a pixel off from the true image
+  content. Fix belongs in `InspectorControl.xaml.cs` at the call sites (not in the third-party
+  `3rd/RControls` library) — add `+0.5` to every row/column passed to `ImageViewer.Draw*`,
+  applied consistently across all shape types so nothing ends up newly mismatched relative to
+  the others. Verify with a live screenshot against a known hard-edge test image after fixing.
+
 - **Bug: optional display-image toggle doesn't render in Inspector** — several operators expose
   an optional bool parameter that gates production of a display image (e.g.
   `ConnectedComponents.OutputLabelImage`, `CircleFit.OutputDebugImage`), wired to an output port
