@@ -17,24 +17,6 @@
 
 ## IPLab (UI project)
 
-- **Bug: Inspector overlays are shifted by half a pixel from the true image content** —
-  clearly visible when overlaying a detected edge (e.g. `DetectLinearEdge`) on the edge of a
-  box: the drawn line sits about half a pixel off from where the edge actually is. Root cause:
-  `IPLab.Core` reports coordinates in the standard CV pixel-center convention (pixel index `i`'s
-  sample sits *at* continuous coordinate `i`) — confirmed bias-free by
-  `DetectLinearEdgeOperatorTests.Symmetry_Angle0Vs180_SameEdgeX`, which shows a hard step edge
-  between dark pixel 99 and light pixel 100 is reported at exactly `x=99.5`, zero measurable
-  error. But the Inspector's image (`3rd/RControls/Themes/Generic.xaml`'s `PART_MainImage`,
-  `Stretch="None"`, no explicit `Canvas.Left`/`Top`) renders using WPF's native pixel-corner
-  convention, where pixel index `i` occupies the box `[i, i+1)` — so its visual center is at
-  `i + 0.5`, not `i`. Every `ImageViewer.Draw*` call in `InspectorControl.xaml.cs` (circles,
-  crosses, rectangles, lines, polygons) passes the raw CV coordinate straight through with no
-  compensating `+0.5`, so every overlay shape is drawn half a pixel off from the true image
-  content. Fix belongs in `InspectorControl.xaml.cs` at the call sites (not in the third-party
-  `3rd/RControls` library) — add `+0.5` to every row/column passed to `ImageViewer.Draw*`,
-  applied consistently across all shape types so nothing ends up newly mismatched relative to
-  the others. Verify with a live screenshot against a known hard-edge test image after fixing.
-
 - **Bool parameters should render as checkboxes, not True/False text** — the settings panel has
   no dedicated control for `ParameterType.Bool`; it falls through to the generic text box, so
   `ParameterEditViewModel.ValueText` shows/parses the literal string `"True"`/`"False"`
@@ -79,6 +61,17 @@
 - **Open empty .ipl file doesn't show error message** - it doesn't crash the app, but the user doesn't know anything happened. a popup error message is needed here.
 
 - **Inspector overlay layers survive image-selection change** — when the user clicks a different thumbnail in a `LoadImageOperator` and the flow re-runs, the inspector's overlay layers (circle annotations, contour overlays, etc.) reset to their defaults. The active layer selection and any per-layer visibility toggles should be preserved across re-runs so the user doesn't have to re-enable them after every image switch.
+
+- **Pixel grid at high zoom** — above some zoom threshold, individual pixels should read as
+  distinct blocks rather than a blurred/smoothed image. `OverlayImageViewer` already switches to
+  `BitmapScalingMode.NearestNeighbor` once `scaleRatio >= 1.0`, which keeps pixel edges sharp, but
+  a thin grid line drawn between pixel boundaries would make them stand out even more clearly —
+  similar to the pixel grid in image editors like Photoshop. Only draw it once the zoom level
+  makes individual pixels large enough to be useful (e.g. above ~8x), otherwise the grid would
+  just look like noise. Design questions: whether the grid is a canvas overlay drawn on top of
+  `PART_MainImage` (redrawn on zoom/pan) or a tiled brush; what zoom threshold to use; and whether
+  the grid color/opacity should be configurable (pairs with the *Application settings dialog*
+  item above if so).
 
 
 ## Project

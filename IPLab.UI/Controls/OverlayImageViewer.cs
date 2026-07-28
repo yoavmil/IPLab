@@ -21,6 +21,10 @@ public class OverlayImageViewer : ImageViewer
     private Image? _mainImage;
     private const string LayerTag = "__iplab_layer__";
 
+    // Aligns WPF's pixel-corner convention (pixel i occupies canvas box [i, i+1)) with
+    // IPLab.Core's pixel-center convention (pixel i sits at coordinate i).
+    private const double PixelConventionOffset = -0.5;
+
     public static readonly DependencyProperty OverlayLayersProperty =
         DependencyProperty.Register(
             nameof(OverlayLayers),
@@ -39,6 +43,12 @@ public class OverlayImageViewer : ImageViewer
         base.OnApplyTemplate();
         _canvas    = GetTemplateChild(ElementMainCanvas) as Canvas;
         _mainImage = GetTemplateChild(ElementMainImage)  as Image;
+
+        if (_mainImage != null)
+        {
+            Canvas.SetLeft(_mainImage, PixelConventionOffset);
+            Canvas.SetTop(_mainImage, PixelConventionOffset);
+        }
 
         if (_canvas != null)
         {
@@ -151,8 +161,8 @@ public class OverlayImageViewer : ImageViewer
                     Converter = new BooleanToVisibilityConverter(),
                 });
 
-            Canvas.SetLeft(img, 0);
-            Canvas.SetTop(img, 0);
+            Canvas.SetLeft(img, PixelConventionOffset);
+            Canvas.SetTop(img, PixelConventionOffset);
             _canvas.Children.Insert(Math.Min(insertAt++, _canvas.Children.Count), img);
         }
     }
