@@ -8,6 +8,10 @@ public class DetectCirclesOperatorTests
     private static readonly DetectCirclesOperator Op = new();
     private static readonly string CoinsImagePath =
         Path.Combine(AppContext.BaseDirectory, "TestImages", "watershed_coins_01.jpg");
+    private static readonly string MarkThroughHoleImagePath =
+        Path.Combine(AppContext.BaseDirectory, "TestImages", "mark_through_hole.jpg");
+    private static readonly string MarkBlindHoleImagePath =
+        Path.Combine(AppContext.BaseDirectory, "TestImages", "mark_blind_hole.jpg");
 
     private static CircleSegment[] Execute(Mat image,
         double minDist = 20.0, double param1 = 100.0, double param2 = 30.0,
@@ -121,5 +125,46 @@ public class DetectCirclesOperatorTests
         Assert.Equal(9, circles.Length);
         foreach (var c in circles)
             Assert.InRange(c.Radius, 15, 55);
+    }
+
+    // ── Real photos: ~136px mark near image center, surrounded by scratches, fiber
+    //    debris, and (for the blind-hole image) a heavily textured surface region ──
+
+    // Restricting Min/MaxRadius to bracket the known mark size is what excludes all of
+    // that noise — with the default unrestricted radius range, HoughCircles also matches
+    // many spurious small-radius circles in the scratches/texture.
+
+    [Fact]
+    public void Execute_MarkThroughHolePhoto_FindsSingleCircleWithoutNoise()
+    {
+        using var color = Cv2.ImRead(MarkThroughHoleImagePath, ImreadModes.Color);
+        using var gray  = new Mat();
+        Cv2.CvtColor(color, gray, ColorConversionCodes.BGR2GRAY);
+        using var blurred = new Mat();
+        Cv2.GaussianBlur(gray, blurred, new Size(9, 9), 0);
+
+        var circles = Execute(blurred, minDist: 500, param1: 100, param2: 50, minRadius: 110, maxRadius: 160);
+
+        Assert.Single(circles);
+        Assert.InRange(circles[0].Center.X, 2520, 2600);
+        Assert.InRange(circles[0].Center.Y, 2520, 2600);
+        Assert.InRange(circles[0].Radius, 125, 145);
+    }
+
+    [Fact]
+    public void Execute_MarkBlindHolePhoto_FindsSingleCircleWithoutNoise()
+    {
+        using var color = Cv2.ImRead(MarkBlindHoleImagePath, ImreadModes.Color);
+        using var gray  = new Mat();
+        Cv2.CvtColor(color, gray, ColorConversionCodes.BGR2GRAY);
+        using var blurred = new Mat();
+        Cv2.GaussianBlur(gray, blurred, new Size(9, 9), 0);
+
+        var circles = Execute(blurred, minDist: 500, param1: 100, param2: 50, minRadius: 110, maxRadius: 160);
+
+        Assert.Single(circles);
+        Assert.InRange(circles[0].Center.X, 2520, 2620);
+        Assert.InRange(circles[0].Center.Y, 2520, 2620);
+        Assert.InRange(circles[0].Radius, 110, 130);
     }
 }

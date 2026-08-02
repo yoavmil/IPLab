@@ -81,6 +81,18 @@
 
 - **`DistortionCalibrationOperator` — auto kernel size and threshold** — when `KernelHalfSize=0` or `MinResponse=0`, derive the value automatically. For kernel size: run an initial pass with a small default (halfSize=7), use K=4 NN median on strict-threshold (0.55) peaks to estimate corner pitch P, then set `halfSize=round(P/2)` and recompute the saddle magnitude. For threshold: use 0.45 as a floor (ranked-threshold approaches caused calibration drift). Main open problem: with `halfSize≈P/2` the saddle blobs of adjacent corners overlap ~50%, weakening some border corners below threshold. An NMS-free approach — find all pixels above threshold, group nearby hits, keep the local max per group — may be more robust. Related: `Undistort_RectifiesCheckerboardToHorizontal` only covers small-tilt images; large-tilt undistortions create wide black borders whose edges generate false saddle responses that confuse InferGrid — auto mode would pick a better threshold adaptively.
 
+- **Test failure: `Undistort_MinimalBlackPixels(CB_2.jpg)` now over the 2% black-pixel
+  threshold** — `IPLab.Core.Tests.DistortionCalibrationOperatorTests.Undistort_MinimalBlackPixels`
+  asserts undistorting a solid-white `CB_2.jpg` calibration produces fewer than 2.0% black
+  border pixels; it now measures 102165 black pixels (2.03% of 5038848), a small but consistent
+  (non-flaky, reproduces every run) overshoot. `CB_1.jpg` still passes. Not caused by any change
+  in the current session — already present in the committed `IPLab.Core` state as of the
+  `1.0.0-alpha.15` NuGet pack. Likely culprit is one of the commits since `1.0.0-alpha.14`
+  (`circle fit`, `watershed`, `detect circle revisit`, or `distance operator`) shifting the
+  saddle-corner grid inference margin slightly. Investigate which commit introduced the
+  regression (bisect if needed) and either fix the border coverage or, if 2.03% is visually
+  fine, widen the test's acceptance threshold.
+
 - **TemplateMatch: use shared ROI support with angle** — replace the operator's custom
   `RoiCX`/`RoiCY`/`RoiW`/`RoiH` descriptors with `RoiParameters.Schema`, support rotated
   search ROIs via `WarpForRoi`, back-project match rectangles to original-image coordinates,
