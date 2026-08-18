@@ -24,10 +24,16 @@ public class DetectCirclesOperator : IOperatorType
         new() { Name = "Param2",    Label = "Accumulator Thresh", Type = ParameterType.Double, DefaultValue = 30.0,  Min = 1.0, Max = 1000.0 },
         new() { Name = "MinRadius", Label = "Min Radius",         Type = ParameterType.Int,    DefaultValue = 0,     Min = 0.0, Max = 9999.0 },
         new() { Name = "MaxRadius", Label = "Max Radius",         Type = ParameterType.Int,    DefaultValue = 0,     Min = 0.0, Max = 9999.0 },
+        new() { Name = "OutputDebugImage", Label = "Output Debug Image", Type = ParameterType.Bool, DefaultValue = false },
         ..RoiParameters.Schema,
     ];
     /// <inheritdoc/>
-    public IReadOnlyList<OutputPortDescriptor> OutputPorts => [new() { Name = "Circles", DataType = typeof(CircleSegment[]) }, ..RoiParameters.OutputPorts];
+    public IReadOnlyList<OutputPortDescriptor> OutputPorts =>
+    [
+        new() { Name = "Circles",    DataType = typeof(CircleSegment[]) },
+        new() { Name = "DebugImage", DataType = typeof(Mat), IsDisplayImage = true },
+        ..RoiParameters.OutputPorts,
+    ];
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, object?> Execute(IReadOnlyDictionary<string, object?> parameters)
@@ -38,6 +44,7 @@ public class DetectCirclesOperator : IOperatorType
         var param2    = Convert.ToDouble(parameters.GetValueOrDefault("Param2")    ?? 30.0);
         var minRadius = Convert.ToInt32(parameters.GetValueOrDefault("MinRadius")  ?? 0);
         var maxRadius = Convert.ToInt32(parameters.GetValueOrDefault("MaxRadius")  ?? 0);
+        var outputDebugImage = parameters.GetValueOrDefault("OutputDebugImage") is true;
 
         var roi = RoiParameters.Extract(parameters);
         using var warped = roi is { Angle: not 0.0 } ? RoiParameters.WarpForRoi(image, roi) : null;
@@ -46,7 +53,7 @@ public class DetectCirclesOperator : IOperatorType
         var roiRect = roi is not null ? (Rect?)RoiParameters.Clamp(roi, effectiveImg.Width, effectiveImg.Height) : null;
         if (roiRect is { Width: <= 0 } or { Height: <= 0 })
         {
-            var empty = new Dictionary<string, object?> { ["Circles"] = Array.Empty<CircleSegment>() };
+            var empty = new Dictionary<string, object?> { ["Circles"] = Array.Empty<CircleSegment>(), ["DebugImage"] = null };
             RoiParameters.AddToOutputs(empty, parameters);
             return empty;
         }
@@ -63,7 +70,17 @@ public class DetectCirclesOperator : IOperatorType
         if (transform is { } t)
             circles = [.. circles.Select(c => RoiParameters.BackProject(c, t))];
 
-        var outputs = new Dictionary<string, object?> { ["Circles"] = circles };
+        // Same edge map HoughCircles operates on internally (threshold1=param1/2, threshold2=param1),
+        // computed on the same ROI-cropped/warped src — lets you see exactly why a circle was or
+        // wasn't found at the current Param1/Param2.
+        Mat? debugImage = null;
+        if (outputDebugImage)
+        {
+            debugImage = new Mat();
+            Cv2.Canny(src, debugImage, param1 / 2, param1);
+        }
+
+        var outputs = new Dictionary<string, object?> { ["Circles"] = circles, ["DebugImage"] = debugImage };
         RoiParameters.AddToOutputs(outputs, parameters);
         return outputs;
     }

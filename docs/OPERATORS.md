@@ -23,8 +23,9 @@
 - [Bitwise](#bitwise) — pixel-wise AND, OR, or XOR of two images
 - [DistanceTransform](#distancetransform) — per-pixel distance to the nearest background pixel (L1/L2/C)
 
-## Visualization
+## Tools
 - [DrawHistogram](#drawhistogram) — render a single-channel image's intensity histogram as an image
+- [Sharpness](#sharpness) — measure image focus/sharpness as a single scalar score
 
 ## Detection
 - [DetectCircles](#detectcircles) — detect circles using Hough Gradient transform
@@ -274,6 +275,28 @@ Computes the intensity histogram of a single-channel image using `Cv2.CalcHist` 
 
 ---
 
+## Sharpness
+
+Measures image focus/sharpness as a single scalar score using the variance-of-Laplacian method (`Cv2.Laplacian` + `Cv2.MeanStdDev`, score = stddev²): the Laplacian responds strongly to high-frequency edge content, so a sharply focused image has high-variance Laplacian response while a blurred image is smoother and scores lower. There is no universal "sharp" threshold — compare scores across images captured under the same conditions (same scene, lighting, and lens) rather than against an absolute number. Requires a single-channel (grayscale) input.
+
+`Method` is an enum with a single option today (`LaplacianVariance`) so that additional methods (e.g. Tenengrad) can be added later without breaking saved flows.
+
+Supports [ROI](#roi). When an ROI is set, the score is computed only within that region.
+
+| Key                | Label               | Type   | Connectable | Description |
+|--------------------|---------------------|--------|-------------|-------------|
+| `Image`            | Image               | Object | Yes (Mat)   | Single-channel (grayscale) input Mat |
+| `Method`           | Method              | Enum   | No          | `LaplacianVariance` (default, only option currently) |
+| `KernelSize`       | Kernel Size         | Int    | No          | Aperture size of the Laplacian kernel (default 1, must be odd — rounded up automatically) |
+| `OutputDebugImage` | Output Debug Image  | Bool   | No          | When `true`, outputs the absolute Laplacian response as a display image (default false) |
+
+| Output Port | Type   | Description |
+|-------------|--------|-------------|
+| Score       | double | Variance of the Laplacian response; higher = sharper. `0` when the ROI is entirely outside the image. |
+| DebugImage  | Mat    | Absolute Laplacian response (`Cv2.ConvertScaleAbs`), computed on the active ROI crop — only when `OutputDebugImage = true`; null otherwise |
+
+---
+
 ## DetectCircles
 
 Detects circles in a single-channel image using the Hough Gradient transform (`Cv2.HoughCircles`).
@@ -288,10 +311,12 @@ Supports [ROI](#roi). When an ROI is set, detection runs only within that region
 | `Param2`    | Accumulator Thresh   | Double | No          | Accumulator threshold — lower values detect more circles (default 30) |
 | `MinRadius` | Min Radius           | Int    | No          | Minimum circle radius in pixels (default 0)        |
 | `MaxRadius` | Max Radius           | Int    | No          | Maximum circle radius in pixels (default 0 = unbounded) |
+| `OutputDebugImage` | Output Debug Image | Bool | No    | When enabled, outputs the Canny edge map `HoughCircles` operates on internally (default false) |
 
-| Output Port | Type            |
-|-------------|-----------------|
-| Circles     | CircleSegment[] |
+| Output Port | Type            | Description |
+|-------------|-----------------|-------------|
+| Circles     | CircleSegment[] | Detected circles (center X/Y, radius) in full-image coordinates, sorted by Hough accumulator score (strongest/most confident match first) |
+| DebugImage  | Mat             | Canny edge map `HoughCircles` operates on internally (threshold1 = Param1/2, threshold2 = Param1), computed on the active ROI crop — only when `OutputDebugImage = true`; null otherwise |
 
 ---
 
@@ -678,7 +703,9 @@ When `RoiW` and `RoiH` are both 0 (the default) the operator runs on the full im
 
 **Rotated-ROI detection operators** (FindStripeEdges, DetectLinearEdge): support `RoiAngle`; the ROI is sampled directly in image space using bilinear interpolation, and all output coordinates are in full-image space.
 
-In both cases, if the rectangle lies entirely outside the image bounds after clamping, image-output operators return the input unchanged and detection operators return an empty result.
+**Scalar-output operators** (Sharpness): like the rotated-ROI detection operators, the ROI is warped by `RoiAngle` and cropped before computing the score — but since the result is a single number rather than coordinates, there is no back-projection step.
+
+In both cases, if the rectangle lies entirely outside the image bounds after clamping, image-output operators return the input unchanged, detection operators return an empty result, and Sharpness returns a score of `0`.
 
 All five parameters are connectable, so they can be wired to outputs of upstream operators (e.g. a detected bounding box driving the ROI of a downstream filter). Operators that support ROI also expose **RoiX**, **RoiY**, **RoiW**, **RoiH**, **RoiAngle** as output ports, so their ROI values can be forwarded to downstream operators.
 

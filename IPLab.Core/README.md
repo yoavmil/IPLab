@@ -40,7 +40,7 @@ See [`scripts/Waviness/`](../scripts/Waviness/) for a complete example: it defin
 | I/O | LoadImage, SaveImage |
 | Color | ConvertToGrayscale, SplitChannels, InvertImage |
 | Filters | Threshold, HistogramEqualization, GaussianBlur, Morphology, Thinning, Bitwise, DistanceTransform |
-| Visualization | DrawHistogram |
+| Tools | DrawHistogram, Sharpness |
 | Detection | DetectCircles, DetectSimpleBlobs, ConnectedComponents, FindContours, FindStripeEdges, DetectLinearEdge, CircleFit, TemplateMatch, Watershed |
 | Flow | LoopStart, LoopEnd |
 | Scripting | CSharpScript |

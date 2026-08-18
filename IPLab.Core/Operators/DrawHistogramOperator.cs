@@ -12,7 +12,7 @@ public class DrawHistogramOperator : IOperatorType
     /// <inheritdoc/>
     public string TypeName  => "DrawHistogram";
     /// <inheritdoc/>
-    public string Category  => "Visualization";
+    public string Category  => "Tools";
     /// <inheritdoc/>
     public string Icon      => "histogram";
     /// <inheritdoc/>
