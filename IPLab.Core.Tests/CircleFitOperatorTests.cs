@@ -11,7 +11,7 @@ public class CircleFitOperatorTests
 
     private static Dictionary<string, object?> Run(Mat image,
         double centerX, double centerY, double radiusMin, double radiusMax,
-        int stripeCount = 16, int stripeWidth = 8, double threshVal = 10.0,
+        int stripeCount = 16, int stripeWidth = 8, int filterSize = 4, double threshVal = 10.0,
         string polarity = "DarkToBright", string edgeSelect = "Strongest",
         double consensus = 0.8, double minCircularity = 0.5) =>
         (Dictionary<string, object?>)new CircleFitOperator().Execute(
@@ -24,7 +24,7 @@ public class CircleFitOperatorTests
                 ["RadiusMax"]      = radiusMax,
                 ["StripeCount"]    = stripeCount,
                 ["StripeWidth"]    = stripeWidth,
-                ["FilterSize"]     = 4,
+                ["FilterSize"]     = filterSize,
                 ["Threshold"]      = "Manual",
                 ["ThresholdValue"] = threshVal,
                 ["Polarity"]       = polarity,
@@ -220,5 +220,38 @@ public class CircleFitOperatorTests
 
         Assert.True((bool)result["Found"]!);
         Assert.InRange((double)result["Radius"]!, 78.0, 82.0);
+    }
+
+    // ── Real image: hole.png ────────────────────────────────────────────────────
+    [Fact]
+    public void FitsHoleAccurately_RealImage()
+    {
+        var imagePath = Path.Combine(AppContext.BaseDirectory, "TestImages", "hole.png");
+        using var image = Cv2.ImRead(imagePath, ImreadModes.Grayscale);
+        Assert.False(image.Empty());
+
+        const double trueCx = 2393, trueCy = 2636, trueR = 131;
+
+        var result = Run(image, centerX: 2388.5, centerY: 2639.5, radiusMin: 43.1333 , radiusMax: 258.8,
+                         stripeCount: 36, stripeWidth: 20, filterSize: 3, threshVal: 10.0,
+                         polarity: "DarkToBright", edgeSelect: "Strongest",
+                         consensus: 0.8, minCircularity: 0.5);
+
+        var points = (Point2f[])result["Points"]!;
+        var found  = (bool)result["Found"]!;
+        var center = (Point2f)result["Center"]!;
+        var radius = (double)result["Radius"]!;
+
+        _output.WriteLine($"Found={found} Center=({center.X:F2},{center.Y:F2}) Radius={radius:F3} Points={points.Length}");
+        foreach (var p in points)
+        {
+            double d = Math.Sqrt(Math.Pow(p.X - trueCx, 2) + Math.Pow(p.Y - trueCy, 2));
+            _output.WriteLine($"  ({p.X:F2},{p.Y:F2})  distFromTrueCenter={d:F2}  residualFromTrueRadius={d - trueR:F2}");
+        }
+
+        Assert.True(found);
+        Assert.InRange(center.X, trueCx - 3.0, trueCx + 3.0);
+        Assert.InRange(center.Y, trueCy - 3.0, trueCy + 3.0);
+        Assert.InRange(radius, trueR - 3.0, trueR + 3.0);
     }
 }

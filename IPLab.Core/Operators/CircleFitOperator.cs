@@ -8,9 +8,13 @@ namespace IPLab.Core.Operators;
 /// <summary>
 /// Finds a sub-pixel circle around an estimated center by sampling <c>StripeCount</c> radial
 /// edge-detection stripes between <c>RadiusMin</c> and <c>RadiusMax</c>, then fitting a circle to
-/// the detected edge points via an algebraic least-squares (Kasa) fit with iterative consensus
-/// trimming. Outputs the fitted center, radius, and a circularity score — one minus the RMS
-/// radial error of the inlier points divided by the fitted radius.
+/// the detected edge points in three stages, deliberately decoupling outlier robustness (for
+/// <c>Center</c>/<c>Radius</c>) from shape measurement (for <c>Points</c>/<c>Circularity</c>) since
+/// the two have conflicting needs — see the Execute body for why. (1) An outlier-resistant seed
+/// from exhaustive 3-point combinations, scored by least median of squares. (2) A data-adaptive
+/// (MAD-based) inlier threshold around that seed, refit via algebraic least-squares (Kasa) — this
+/// is <c>Center</c>/<c>Radius</c>. (3) <c>Points</c>/<c>Circularity</c> come from the closest
+/// <c>Consensus</c> fraction of hits to that fitted circle, independent of stage 2's inlier set.
 /// Optionally produces an annotated debug image (stripes, per-stripe edge points colored by
 /// consensus membership, and the fitted circle) for wiring into <see cref="SaveImageOperator"/>.
 /// </summary>
@@ -126,51 +130,56 @@ public class CircleFitOperator : IOperatorType
             return MakeEmpty(debug);
         }
 
-        // ── Two-pass consensus fit: initial fit, then refine on the closest Consensus fraction ──
+        // ── Stage 1: robust seed via exhaustive minimal-subset RANSAC ────────────────────
+        // An unweighted fit over every hit has no outlier resistance: a handful of grossly wrong
+        // points (e.g. edges detected on an unrelated feature) can pull it off target. Instead,
+        // exact-fit every 3-point combination from `hits` (cheap: StripeCount is small, and the
+        // closed-form circumcenter avoids a MathNet solve per triple) and seed from whichever has
+        // the smallest median squared residual across all hits (least median of squares — a fixed
+        // ~50% breakdown point). A triple drawn from outliers fits almost nothing else and scores
+        // poorly, so it naturally loses.
+        var (seedCx, seedCy, seedR) = FindRobustSeed(hits);
+
+        // ── Stage 2: adaptive-threshold inlier classification around the seed → robust Center/Radius ──
+        // The seed alone can still sit slightly off; refit on whichever hits actually agree with
+        // it. "Agree" is a data-adaptive threshold (median + 3 robust-sigma via MAD) rather than a
+        // hardcoded pixel tolerance, since how tightly hits cluster depends on image noise/edge
+        // sharpness, not a fixed constant. This determines Center/Radius only — it deliberately
+        // does NOT feed Points/Circularity below, so it can be as aggressive about excluding
+        // outliers as the data calls for without also stripping legitimate high-residual points
+        // that are part of a genuinely non-circular shape (e.g. a square's corners look, purely
+        // statistically, identical to a handful of outliers — there's no telling them apart from
+        // residual magnitude alone).
+        var seedResiduals = hits.Select(h => Math.Abs(Distance(h.point, seedCx, seedCy) - seedR)).ToList();
+        double medianResidual = Median(seedResiduals);
+        double mad = Median(seedResiduals.Select(r => Math.Abs(r - medianResidual)));
+        double robustThreshold = medianResidual + 3.0 * 1.4826 * Math.Max(mad, 1e-9);
+
+        var robustInliers = hits
+            .Where(h => Math.Abs(Distance(h.point, seedCx, seedCy) - seedR) <= robustThreshold)
+            .ToList();
+
+        var (fitCx, fitCy, fitR) = robustInliers.Count >= 3
+            ? FitCircleKasa([.. robustInliers.Select(h => h.point)])
+            : (seedCx, seedCy, seedR);
+
+        // ── Stage 3: Points/Circularity — closest Consensus fraction to the robust circle ───────
         int target = Math.Min(hits.Count, Math.Max(3, (int)Math.Round(consensus * hits.Count)));
 
-        var (v1Cx, v1Cy, v1R) = FitCircleKasa([.. hits.Select(h => h.point)]);
-
-        var core = hits
-            .Select(h => (h, residual: Math.Abs(Distance(h.point, v1Cx, v1Cy) - v1R)))
+        var kept = hits
+            .Select(h => (h, residual: Math.Abs(Distance(h.point, fitCx, fitCy) - fitR)))
             .OrderBy(t => t.residual)
             .Take(target)
             .Select(t => t.h)
             .ToList();
 
-        var (fitCx, fitCy, fitR) = FitCircleKasa([.. core.Select(h => h.point)]);
-
-        double SqResidual(Point2f p)
-        {
-            double d = Distance(p, fitCx, fitCy) - fitR;
-            return d * d;
-        }
-
-        // ── Greedily re-admit non-core spokes that don't raise the mean-square error ─────
-        // Candidates are tried in ascending residual order, so the first rejection (squared
-        // residual above the running mean-square) means every later candidate would fail too.
-        var coreSpokes = new HashSet<int>(core.Select(h => h.spoke));
-        var candidates = hits
-            .Where(h => !coreSpokes.Contains(h.spoke))
-            .Select(h => (h, sq: SqResidual(h.point)))
-            .OrderBy(t => t.sq);
-
-        var kept = new List<(int spoke, Point2f point)>(core);
-        double sumSq = core.Sum(h => SqResidual(h.point));
-
-        foreach (var (h, sq) in candidates)
-        {
-            if (sq > sumSq / kept.Count)
-                break;
-            kept.Add(h);
-            sumSq += sq;
-        }
-
         // ── Circularity: one minus the RMS radial error over the fitted radius ───
+        double sumSq = kept.Sum(h => Math.Pow(Distance(h.point, fitCx, fitCy) - fitR, 2));
         double rmsResid = Math.Sqrt(sumSq / kept.Count);
         double circularity = fitR > 1e-6 ? Math.Max(0.0, 1.0 - rmsResid / fitR) : 0.0;
 
-        bool found = kept.Count >= 3 && circularity >= minCircularity;
+        bool found = kept.Count >= 3 && circularity >= minCircularity
+                     && fitR >= radiusMin && fitR <= radiusMax;
 
         var center  = new Point2f((float)fitCx, (float)fitCy);
         var circles = found ? new[] { new CircleSegment(center, (float)fitR) } : Array.Empty<CircleSegment>();
@@ -209,6 +218,13 @@ public class CircleFitOperator : IOperatorType
         return Math.Sqrt(dx * dx + dy * dy);
     }
 
+    private static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.OrderBy(v => v).ToArray();
+        int mid = sorted.Length / 2;
+        return sorted.Length % 2 == 0 ? (sorted[mid - 1] + sorted[mid]) / 2.0 : sorted[mid];
+    }
+
     /// <summary>Algebraic least-squares (Kasa) circle fit through the given points.</summary>
     private static (double cx, double cy, double r) FitCircleKasa(IReadOnlyList<Point2f> points)
     {
@@ -228,6 +244,81 @@ public class CircleFitOperator : IOperatorType
         double cx = sol[0], cy = sol[1], c = sol[2];
         double r  = Math.Sqrt(Math.Max(0.0, c + cx * cx + cy * cy));
         return (cx, cy, r);
+    }
+
+    /// <summary>
+    /// Computes the exact circle through three points via closed-form circumcenter (cheaper than
+    /// a MathNet solve when called O(n³) times). Near-collinear triples are rejected rather than
+    /// letting an unstable, enormous-radius circle into scoring.
+    /// </summary>
+    private static bool TryCircleFrom3Points(Point2f p1, Point2f p2, Point2f p3, out double cx, out double cy, out double r)
+    {
+        double x1 = p1.X, y1 = p1.Y;
+        double x2 = p2.X, y2 = p2.Y;
+        double x3 = p3.X, y3 = p3.Y;
+
+        double d = 2.0 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+        if (Math.Abs(d) < 1e-6)
+        {
+            cx = cy = r = 0.0;
+            return false;
+        }
+
+        double s1 = x1 * x1 + y1 * y1;
+        double s2 = x2 * x2 + y2 * y2;
+        double s3 = x3 * x3 + y3 * y3;
+
+        cx = (s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / d;
+        cy = (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / d;
+        r  = Distance(p1, cx, cy);
+
+        return !double.IsNaN(cx) && !double.IsInfinity(cx)
+            && !double.IsNaN(cy) && !double.IsInfinity(cy)
+            && !double.IsNaN(r)  && !double.IsInfinity(r) && r > 1e-6;
+    }
+
+    /// <summary>
+    /// Finds an outlier-resistant seed circle by exact-fitting every 3-point combination of
+    /// <paramref name="hits"/> (closed-form circumcenter, not a MathNet solve — this loop runs
+    /// O(n³) times) and keeping the one with the smallest <b>median</b> squared residual across
+    /// all hits (least median of squares) — a fixed ~50% breakdown point regardless of
+    /// <c>Consensus</c>, unlike scoring against a fixed count of closest points, which only
+    /// tolerates as many outliers as that count leaves room for. A triple drawn from outliers
+    /// produces a circle almost nothing else agrees with, so it scores poorly and loses; a
+    /// degenerate (near-collinear) triple is skipped outright rather than let an unstable
+    /// enormous-radius circle into scoring.
+    /// </summary>
+    private static (double cx, double cy, double r) FindRobustSeed(IReadOnlyList<(int spoke, Point2f point)> hits)
+    {
+        double bestScore = double.PositiveInfinity;
+        (double cx, double cy, double r) best = default;
+
+        int n = hits.Count;
+        int medianIndex = n / 2;
+        for (int i = 0; i < n - 2; i++)
+        for (int j = i + 1; j < n - 1; j++)
+        for (int k = j + 1; k < n; k++)
+        {
+            if (!TryCircleFrom3Points(hits[i].point, hits[j].point, hits[k].point,
+                                      out double cx, out double cy, out double r))
+                continue;
+            var candidate = (cx, cy, r);
+
+            var sortedSq = hits
+                .Select(h => Distance(h.point, candidate.cx, candidate.cy) - candidate.r)
+                .Select(d => d * d)
+                .OrderBy(sq => sq)
+                .ToArray();
+            double score = sortedSq[medianIndex];
+
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
