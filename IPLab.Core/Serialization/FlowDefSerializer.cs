@@ -104,7 +104,7 @@ public static class FlowDefSerializer
             }
 
             var schema = type.ParameterSchema.ToDictionary(p => p.Name);
-            var parameters = new List<ParameterValue>();
+            var parameters = new ParameterValueCollection();
             foreach (var p in opDto.Parameters ?? [])
             {
                 try
@@ -149,11 +149,10 @@ public static class FlowDefSerializer
                 Id           = op.Id,
                 DisplayName  = op.DisplayName,
                 Type         = op.Type,
-                Parameters   = op.Parameters
+                Parameters   = new ParameterValueCollection(op.Parameters
                     .Select(p => p.Source is { } s && !validOpIds.Contains(s.OperatorId)
                         ? p with { Source = null }
-                        : p)
-                    .ToList(),
+                        : p)),
                 Dependencies = op.Dependencies
                     .Where(d => validOpIds.Contains(d.OperatorId))
                     .ToList()

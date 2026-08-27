@@ -11,8 +11,8 @@ public interface IOperator
     string DisplayName { get; }
     /// <summary>The operator type that provides the parameter schema and execution logic.</summary>
     IOperatorType Type { get; }
-    /// <summary>Current parameter values. Each entry is either a direct value or a wired source reference.</summary>
-    IReadOnlyList<ParameterValue> Parameters { get; }
+    /// <summary>Current parameter values, addressable and editable by name like a dictionary. Each entry is either a direct value or a wired source reference.</summary>
+    ParameterValueCollection Parameters { get; }
     /// <summary>Upstream operators this operator depends on, used for topological execution ordering.</summary>
     IReadOnlyList<Dependency> Dependencies { get; }
 }

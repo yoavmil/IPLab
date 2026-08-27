@@ -1,6 +1,7 @@
 using IPLab.Core.Models;
 using IPLab.Core.Operators;
 using IPLab.Core.Runtime;
+using IPLab.Core.Serialization;
 using OpenCvSharp;
 
 namespace IPLab.Core.Tests;
@@ -42,6 +43,50 @@ public class BasicFlowTests
         {
             if (File.Exists(path)) File.Delete(path);
         }
+    }
+
+    // FilePaths points nowhere on purpose — Mode="Mat" must fully bypass the file path.
+    [Fact]
+    public async Task LoadImage_FromSavedFlow_SwitchedToMatModeByCode_NeverTouchesDisk()
+    {
+        var flowPath = Path.Combine(AppContext.BaseDirectory, "TestFlows", "load_image_from_mat.ipl");
+        var json     = await File.ReadAllTextAsync(flowPath);
+        var flow     = FlowDefSerializer.Deserialize(json, OperatorRegistry.CreateDefault());
+
+        using var source = new Mat(30, 40, MatType.CV_8UC3, new Scalar(10, 20, 30));
+
+        var loadImage = flow.Def.Operators.First(o => o.Type.TypeName == "LoadImage");
+        loadImage.Parameters.Set(new ParameterValue { Name = "Mode", Value = "Mat" });
+        loadImage.Parameters.Set(new ParameterValue { Name = "Mat",  Value = source });
+
+        var executor = new FlowEx(flow.Def);
+        await executor.RunAllAsync();
+
+        Assert.Equal(OperatorStatus.Success, executor.Statuses["O1"]);
+        Assert.Equal(OperatorStatus.Success, executor.Statuses["O2"]);
+
+        var loadResult = executor.IntermediateResults["O1"] as Dictionary<string, object?>;
+        Assert.NotNull(loadResult);
+        Assert.Equal(40, loadResult["Width"]);
+        Assert.Equal(30, loadResult["Height"]);
+        Assert.Null(loadResult["FilePath"]);
+
+        var invertResult = executor.IntermediateResults["O2"] as Dictionary<string, object?>;
+        using var inverted = invertResult?["Image"] as Mat;
+        Assert.NotNull(inverted);
+        var pixel = inverted.At<Vec3b>(0, 0);
+        Assert.Equal(245, pixel.Item0); // 255 - 10
+        Assert.Equal(235, pixel.Item1); // 255 - 20
+        Assert.Equal(225, pixel.Item2); // 255 - 30
+    }
+
+    [Fact]
+    public void LoadImage_ModeMatWithoutMat_ThrowsClearError()
+    {
+        var op = new LoadImageOperator();
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            op.Execute(new Dictionary<string, object?> { ["Mode"] = "Mat" }));
+        Assert.Contains("Mode is \"Mat\"", ex.Message);
     }
 
     [Fact]

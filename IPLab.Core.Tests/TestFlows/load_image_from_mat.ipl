@@ -1,0 +1,62 @@
+{
+  "operators": [
+    {
+      "id": "O1",
+      "displayName": "LoadImage",
+      "type": "LoadImage",
+      "parameters": [
+        {
+          "name": "FilePaths",
+          "value": ["TestImages/does-not-exist.png"]
+        }
+      ],
+      "dependencies": [],
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "O2",
+      "displayName": "InvertImage",
+      "type": "InvertImage",
+      "parameters": [
+        {
+          "name": "Image",
+          "source": {
+            "operatorId": "O1",
+            "port": "Image"
+          }
+        },
+        {
+          "name": "RoiCX",
+          "value": 0
+        },
+        {
+          "name": "RoiCY",
+          "value": 0
+        },
+        {
+          "name": "RoiW",
+          "value": 0
+        },
+        {
+          "name": "RoiH",
+          "value": 0
+        },
+        {
+          "name": "RoiAngle",
+          "value": 0
+        }
+      ],
+      "dependencies": [
+        {
+          "dependencyId": "D_O1_O2",
+          "operatorId": "O1",
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        }
+      ],
+      "x": 40,
+      "y": 160
+    }
+  ]
+}

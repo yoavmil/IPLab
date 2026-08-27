@@ -55,10 +55,14 @@
 
 Loads a color image from disk. Supports a list of images; the active one is determined by `ActiveIndex`. The inspector shows a horizontal thumbnail strip for all listed images — clicking a thumbnail switches the active image and re-runs the flow. Thumbnails are decoded at 120 px wide to limit memory use.
 
-| Key           | Label        | Type       | Connectable | Description                                    |
-|---------------|--------------|------------|-------------|------------------------------------------------|
-| `FilePaths`   | File Paths   | StringList | No          | Ordered list of image file paths               |
-| `ActiveIndex` | Active Index | Int        | No          | Zero-based index of the currently active image |
+`Mode` (`"Files"` default, or `"Mat"`) lets code drive this operator from an already-loaded `Mat` instead of disk. Both `Mode` and `Mat` are hidden and not wireable — code-only, e.g. `loadImage.Parameters.Set(new ParameterValue { Name = "Mode", Value = "Mat" })` and likewise for `Mat` (the operator clones it, so the caller keeps ownership). `Mode = "Mat"` without a `Mat` value throws a clear error instead of failing silently — this can only arise from hand-editing a `.ipl` file, since a live `Mat` has no JSON form. Worked example: [`LoadImage_FromSavedFlow_SwitchedToMatModeByCode_NeverTouchesDisk`](../IPLab.Core.Tests/BasicFlowTests.cs).
+
+| Key           | Label        | Type       | Connectable | Description                                                     |
+|---------------|--------------|------------|-------------|-------------------------------------------------------------------|
+| `FilePaths`   | File Paths   | StringList | No          | Ordered list of image file paths                                 |
+| `ActiveIndex` | Active Index | Int        | No          | Zero-based index of the currently active image                   |
+| `Mode`        | Mode         | Enum       | No          | `"Files"` (default) or `"Mat"`. Hidden; set from code only.       |
+| `Mat`         | Mat          | Object     | No          | Pre-loaded image used when `Mode = "Mat"`. Hidden; set from code only. Cloned before use. |
 
 | Output Port | Type   | Description |
 |-------------|--------|-------------|

@@ -16,6 +16,10 @@ public record ParameterValue
     /// is the primary way to drive a flow programmatically.
     /// </summary>
     public object? Value { get; set; }
-    /// <summary>Upstream port to pull the value from at execution time. When set, <see cref="Value"/> is ignored.</summary>
-    public SourceRef? Source { get; init; }
+    /// <summary>
+    /// Upstream port to pull the value from at execution time. When set, <see cref="Value"/> is ignored.
+    /// Mutable after deserialization for the same reason as <see cref="Value"/> — e.g. clearing an existing
+    /// wire (set to <see langword="null"/>) before assigning <see cref="Value"/> directly to drive a flow programmatically.
+    /// </summary>
+    public SourceRef? Source { get; set; }
 }

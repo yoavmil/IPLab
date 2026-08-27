@@ -368,7 +368,7 @@ public class FlowEx : IFlowEx
                 if (mode == LoopMode.Serial && i > 0 && rootBodyOpIds.Contains(op.Id))
                     deps.Add(new Dependency($"D_{ctx.End.Id}#{i - 1}_{renamedId}", $"{ctx.End.Id}#{i - 1}"));
 
-                var parameters = op.Parameters.Select(p =>
+                var parameters = new ParameterValueCollection(op.Parameters.Select(p =>
                 {
                     if (p.Source is not { } src) return p;
                     string newSrcId = bodyIds.Contains(src.OperatorId) ? Rename(src.OperatorId)
@@ -376,7 +376,7 @@ public class FlowEx : IFlowEx
                         : src.OperatorId; // outer op — keep original ID, it's in the seed
                     if (newSrcId == src.OperatorId) return p;
                     return new ParameterValue { Name = p.Name, Value = p.Value, Source = new SourceRef(newSrcId, src.Port) };
-                }).ToList();
+                }));
 
                 operators.Add(new Operator
                 {

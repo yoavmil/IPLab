@@ -49,9 +49,8 @@ public class FlowViewModel
             .Max();
         var newId = $"O{maxNum + 1}";
 
-        var parameters = type.ParameterSchema
-            .Select(p => new ParameterValue { Name = p.Name, Value = p.DefaultValue })
-            .ToList();
+        var parameters = new ParameterValueCollection(type.ParameterSchema
+            .Select(p => new ParameterValue { Name = p.Name, Value = p.DefaultValue }));
 
         var op = new Operator
         {

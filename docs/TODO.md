@@ -79,6 +79,18 @@
 
 ## IPLab.Core
 
+- **`LoadImage`: `RawData` mode** — extend `Mode` with a third option that builds a `Mat`
+  from a raw pixel buffer (`Data: byte[]`, `Width`, `Height`, `Channels`) instead of requiring
+  the caller to already have a `Mat`, for producers (e.g. a camera SDK) that only hand back
+  raw bytes. Needs a `Depth` parameter (`"U8"/"S8"/"U16"/"S16"/"S32"/"F32"/"F64"`, matching the
+  operator's own output `Depth` vocabulary) so the buffer isn't assumed to always be 8-bit —
+  validate `Data.Length` against `Width * Height * Channels * bytesPerElement(Depth)` and build
+  the matching `MatType` (e.g. `CV_16UC1`, `CV_32FC3`) via `Marshal.Copy` into a freshly
+  allocated `Mat`, the same pattern already used in `ConnectedComponentsOperator`. Deferred in
+  favor of `Mode = "Mat"` (see the `LoadImage` entry in OPERATORS.md) since that alone covers
+  the immediate need — a caller with raw bytes can already wrap them in a `Mat` itself before
+  handing it to the operator.
+
 - **`DistortionCalibrationOperator` — auto kernel size and threshold** — when `KernelHalfSize=0` or `MinResponse=0`, derive the value automatically. For kernel size: run an initial pass with a small default (halfSize=7), use K=4 NN median on strict-threshold (0.55) peaks to estimate corner pitch P, then set `halfSize=round(P/2)` and recompute the saddle magnitude. For threshold: use 0.45 as a floor (ranked-threshold approaches caused calibration drift). Main open problem: with `halfSize≈P/2` the saddle blobs of adjacent corners overlap ~50%, weakening some border corners below threshold. An NMS-free approach — find all pixels above threshold, group nearby hits, keep the local max per group — may be more robust. Related: `Undistort_RectifiesCheckerboardToHorizontal` only covers small-tilt images; large-tilt undistortions create wide black borders whose edges generate false saddle responses that confuse InferGrid — auto mode would pick a better threshold adaptively.
 
 - **Test failure: `Undistort_MinimalBlackPixels(CB_2.jpg)` now over the 2% black-pixel
