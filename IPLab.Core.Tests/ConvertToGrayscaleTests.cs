@@ -35,7 +35,7 @@ public class ConvertToGrayscaleTests
     [Theory]
     [InlineData("Luminance")]
     [InlineData("HsvValue")]
-    public async Task ConvertToGrayscale_GrayscaleInput_FailsWithErrorStatus(string method)
+    public async Task ConvertToGrayscale_GrayscaleInput_PassesThroughUnchanged(string method)
     {
         var flow = new FlowDef(
         [
@@ -59,7 +59,11 @@ public class ConvertToGrayscaleTests
         var executor = new FlowEx(flow);
 
         await executor.RunAllAsync();
-        Assert.Equal(OperatorStatus.Failed, executor.Statuses["O2"]);
+        Assert.Equal(OperatorStatus.Success, executor.Statuses["O2"]);
+        var result = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(executor.IntermediateResults["O2"]);
+        var output = Assert.IsType<Mat>(result["Image"]);
+        Assert.Equal(1, output.Channels());
+        Assert.Equal(128, output.At<byte>(0, 0));
     }
 
     [Theory]

@@ -147,12 +147,13 @@ public class BasicFlowTests
         }
     }
 
-    // Reproduces the caller-side symptom: ConvertToGrayscale on an already-grayscale Mat throws
-    // inside Execute, but FlowEx.RunOperatorAsync catches every operator exception and records it
-    // as a Failed status instead of propagating it. A try/catch around RunAllAsync therefore never
-    // fires — the failure is only observable via executor.Statuses / executor.Exceptions / StatusChanged.
+    // ConvertToGrayscale used to throw when fed an already single-channel Mat (BGR2HSV/BGR2GRAY
+    // require a multi-channel source), and FlowEx.RunOperatorAsync swallows that exception into a
+    // Failed status rather than propagating it — so the failure was only visible via
+    // executor.Statuses / executor.Exceptions / StatusChanged, never via a thrown exception. The
+    // operator now treats a single-channel input as already grayscale and passes it through.
     [Fact]
-    public async Task ConvertToGrayscale_OnAlreadyGrayscaleImage_FailsSilentlyThroughRunAllAsync()
+    public async Task ConvertToGrayscale_OnAlreadyGrayscaleImage_PassesThroughUnchanged()
     {
         using var grayImage = new Mat(50, 50, MatType.CV_8UC1, Scalar.All(100));
 
@@ -169,20 +170,11 @@ public class BasicFlowTests
         ]);
 
         var executor = new FlowEx(flow);
+        await executor.RunAllAsync(CancellationToken.None);
 
-        Exception? caught = null;
-        try
-        {
-            await executor.RunAllAsync(CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            caught = ex;
-        }
-
-        Assert.Null(caught); // RunAllAsync completes "successfully" even though O1 failed internally
-        Assert.Equal(OperatorStatus.Failed, executor.Statuses["O1"]);
-        Assert.True(executor.Exceptions.ContainsKey("O1"));
-        Assert.Contains("Invalid number of channels", executor.Exceptions["O1"].Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(OperatorStatus.Success, executor.Statuses["O1"]);
+        using var resultImage = Assert.IsType<Mat>(executor.IntermediateResults["O1"]["Image"]);
+        Assert.Equal(1, resultImage.Channels());
+        Assert.Equal(100, resultImage.At<byte>(0, 0));
     }
 }

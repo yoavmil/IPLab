@@ -4,7 +4,7 @@ using OpenCvSharp;
 
 namespace IPLab.Core.Operators;
 
-/// <summary>Converts a colour image to a single-channel grayscale image using luminance weighting or the HSV value channel.</summary>
+/// <summary>Converts a colour image to a single-channel grayscale image using luminance weighting or the HSV value channel; an already single-channel image passes through unchanged.</summary>
 /// <seealso href="https://docs.opencv.org/4.x/d8/d01/group__imgproc__color__conversions.html#ga397ae87e1288a81d2363b61574eb8cab">OpenCV: cvtColor</seealso>
 /// <seealso href="https://github.com/yoavmil/IPLab/blob/master/docs/OPERATORS.md#converttograyscale">Operator reference</seealso>
 public class ConvertToGrayscaleOperator : IOperatorType
@@ -31,6 +31,10 @@ public class ConvertToGrayscaleOperator : IOperatorType
         var image  = (Mat)parameters["Image"]!;
         parameters.TryGetValue("Method", out var methodObj);
         var method = (string?)methodObj ?? "Luminance";
+
+        // Already single-channel — nothing to convert, and BGR2HSV/BGR2GRAY would throw on it.
+        if (image.Channels() == 1)
+            return new Dictionary<string, object?> { ["Image"] = image.Clone() };
 
         if (method == "HsvValue")
         {
