@@ -19,6 +19,12 @@ public interface IFlowEx
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> IntermediateResults { get; }
     /// <summary>Current execution status for each operator, keyed by operator ID.</summary>
     IReadOnlyDictionary<string, OperatorStatus> Statuses { get; }
+    /// <summary>
+    /// The exception from each operator's most recent run, keyed by operator ID. Present only for
+    /// operators whose <see cref="Statuses"/> entry is <see cref="OperatorStatus.Failed"/>; absent
+    /// (not just null) otherwise, including after a rerun that succeeded.
+    /// </summary>
+    IReadOnlyDictionary<string, Exception> Exceptions { get; }
     /// <summary>Clears all cached results and resets all operator statuses to <see cref="OperatorStatus.NotRun"/>.</summary>
     void ClearResults();
 

@@ -44,6 +44,7 @@ classDiagram
         +RunSingle(operatorId: string)
         +IReadOnlyDictionary~string,object~ IntermediateResults
         +IReadOnlyDictionary~string,OperatorStatus~ Statuses
+        +IReadOnlyDictionary~string,Exception~ Exceptions
         +ClearResults()
     }
 

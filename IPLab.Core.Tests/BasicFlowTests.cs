@@ -146,4 +146,43 @@ public class BasicFlowTests
             if (File.Exists(outputPath)) File.Delete(outputPath);
         }
     }
+
+    // Reproduces the caller-side symptom: ConvertToGrayscale on an already-grayscale Mat throws
+    // inside Execute, but FlowEx.RunOperatorAsync catches every operator exception and records it
+    // as a Failed status instead of propagating it. A try/catch around RunAllAsync therefore never
+    // fires — the failure is only observable via executor.Statuses / executor.Exceptions / StatusChanged.
+    [Fact]
+    public async Task ConvertToGrayscale_OnAlreadyGrayscaleImage_FailsSilentlyThroughRunAllAsync()
+    {
+        using var grayImage = new Mat(50, 50, MatType.CV_8UC1, Scalar.All(100));
+
+        var flow = new FlowDef(
+        [
+            new Operator
+            {
+                Id           = "O1",
+                DisplayName  = "Grayscale",
+                Type         = new ConvertToGrayscaleOperator(),
+                Parameters   = [new ParameterValue { Name = "Image", Value = grayImage }],
+                Dependencies = []
+            }
+        ]);
+
+        var executor = new FlowEx(flow);
+
+        Exception? caught = null;
+        try
+        {
+            await executor.RunAllAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            caught = ex;
+        }
+
+        Assert.Null(caught); // RunAllAsync completes "successfully" even though O1 failed internally
+        Assert.Equal(OperatorStatus.Failed, executor.Statuses["O1"]);
+        Assert.True(executor.Exceptions.ContainsKey("O1"));
+        Assert.Contains("Invalid number of channels", executor.Exceptions["O1"].Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

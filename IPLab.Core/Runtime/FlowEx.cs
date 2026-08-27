@@ -10,6 +10,7 @@ public class FlowEx : IFlowEx
 {
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, object?>> _results = new();
     private readonly ConcurrentDictionary<string, OperatorStatus> _statuses;
+    private readonly ConcurrentDictionary<string, Exception> _exceptions = new();
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, object?>> _paramSnapshot = new();
 
     private IFlowDef _flow;
@@ -58,6 +59,7 @@ public class FlowEx : IFlowEx
         foreach (var id in _statuses.Keys.Where(id => !newIds.Contains(id)).ToList())
         {
             _statuses.TryRemove(id, out _);
+            _exceptions.TryRemove(id, out _);
             _results.TryRemove(id, out _);
             _paramSnapshot.TryRemove(id, out _);
         }
@@ -69,6 +71,8 @@ public class FlowEx : IFlowEx
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> IntermediateResults => _results;
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, OperatorStatus> Statuses => _statuses;
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<string, Exception> Exceptions => _exceptions;
 
     /// <inheritdoc/>
     public event Action<string, OperatorStatus, Exception?>? StatusChanged;
@@ -148,6 +152,7 @@ public class FlowEx : IFlowEx
     {
         _results.Clear();
         _paramSnapshot.Clear();
+        _exceptions.Clear();
         foreach (var key in _statuses.Keys)
             _statuses[key] = OperatorStatus.NotRun;
     }
@@ -500,6 +505,8 @@ public class FlowEx : IFlowEx
     private void SetStatus(string id, OperatorStatus status, Exception? ex)
     {
         _statuses[id] = status;
+        if (ex is not null) _exceptions[id] = ex;
+        else _exceptions.TryRemove(id, out _);
         StatusChanged?.Invoke(id, status, ex);
     }
 
