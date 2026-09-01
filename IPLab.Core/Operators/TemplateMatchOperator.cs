@@ -154,8 +154,8 @@ public class TemplateMatchOperator : IOperatorType, ICacheInvalidationProvider
 
         Cv2.Dilate(response, dilated, kernel);
         Cv2.Dilate(response, surroundingMax, prominenceKernel);
-        Cv2.Compare(response, dilated, localMax, CmpTypes.GE);
-        Cv2.Compare(response, Scalar.All(minScore), aboveThreshold, CmpTypes.GE);
+        Cv2.Compare(response, dilated, localMax, CmpType.GE);
+        Cv2.Compare(response, Scalar.All(minScore), aboveThreshold, CmpType.GE);
         Cv2.BitwiseAnd(localMax, aboveThreshold, peaks);
 
         var responseIndex = response.GetGenericIndexer<float>();

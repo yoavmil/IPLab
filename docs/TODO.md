@@ -113,6 +113,23 @@
 
 - **TemplateMatch: investigate why tests require `minScore: 0.999`** — several tests in `TemplateMatchOperatorTests` (e.g. `Execute_FindsMultipleMatchesAndReturnsMatrixAndRectangles`, `Execute_FindsMatchesAtDifferentScales`) pass `minScore: 0.999` to avoid false positives. A synthetic pattern placed on a flat black background should score ≈1.0 at the true location; the fact that a lower threshold like 0.95 lets spurious matches through suggests either the score normalisation is off (e.g. NaN or near-zero-energy regions being scored) or NMS is not suppressing overlap correctly. Investigate and fix so tests can use a realistic production threshold (0.7–0.9) without false positives.
 
+- **Custom parallel `SimpleBlobDetector` replacement for `DetectSimpleBlobsOperator`** — OpenCV's
+  `SimpleBlobDetector` (see
+  [blobdetector.cpp](https://github.com/opencv/opencv/blob/4.x/modules/features2d/src/blobdetector.cpp))
+  runs strictly sequentially over threshold levels from `MinThreshold` to `MaxThreshold` in steps of
+  `ThresholdStep`: at each level it thresholds the image, runs `findContours`, computes moments, and
+  filters candidate blobs by area/circularity/convexity/inertia/color, producing a list of centers for
+  that level. Only after every level is processed does it merge centers across adjacent levels that fall
+  within `MinDistBetweenBlobs`, keeping only groups that satisfy `MinRepeatability`. The per-level work is
+  embarrassingly parallel — each level's threshold/contour/moment/filter pass is fully independent of the
+  others — so reimplement the detector internally (mirroring the OpenCV algorithm's filters and
+  center-merge/repeatability logic exactly) but run the per-threshold-level loop in parallel (e.g.
+  `Parallel.For` over levels, each producing its own list of centers), then perform the existing
+  sequential merge step over the aggregated per-level results. Must reproduce upstream behavior
+  bit-for-bit on existing test images (compare `KeyPoint[]` output against the current
+  `SimpleBlobDetector.Create` path before swapping it in) and keep the existing ROI
+  extraction/back-projection wrapping in `DetectSimpleBlobsOperator` unchanged.
+
 - **Replace `GaussianBlur` with `NoiseFilter` operator** — retire `GaussianBlurOperator` and replace it with a `NoiseFilterOperator` that exposes a `Method` enum (`Gaussian` / `Median`). Gaussian keeps its existing `KernelSize` and `Sigma` parameters (shown always / shown when Method=Gaussian respectively); Median only needs `KernelSize`. Both support ROI via `ApplyImageFilter`. Existing `.ipl` files that reference type `GaussianBlur` will need migration (sed rename + add `Method=Gaussian`).
 
 ## IPLab.Core (Architecture)

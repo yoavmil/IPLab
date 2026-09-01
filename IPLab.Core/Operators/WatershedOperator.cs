@@ -74,7 +74,7 @@ public class WatershedOperator : IOperatorType
         Cv2.Add(markers, Scalar.All(1), labels);
 
         using var maskBin = new Mat();
-        Cv2.Compare(mask, 0, maskBin, CmpTypes.GT);
+        Cv2.Compare(mask, 0, maskBin, CmpType.GT);
         using var sureBg = new Mat();
         if (dilateIters > 0)
         {
@@ -87,7 +87,7 @@ public class WatershedOperator : IOperatorType
         }
 
         using var seedMask = new Mat();
-        Cv2.Compare(markers, 0, seedMask, CmpTypes.GT);
+        Cv2.Compare(markers, 0, seedMask, CmpType.GT);
         using var notSeed = new Mat();
         Cv2.BitwiseNot(seedMask, notSeed);
         using var unknown = new Mat();
@@ -104,7 +104,7 @@ public class WatershedOperator : IOperatorType
         for (int label = 2; label <= count + 1; label++)
         {
             using var labelMask = new Mat();
-            Cv2.Compare(labels, Scalar.All(label), labelMask, CmpTypes.EQ);
+            Cv2.Compare(labels, Scalar.All(label), labelMask, CmpType.EQ);
             Cv2.FindContours(labelMask, out Point[][] labelContours, out _,
                 RetrievalModes.External, ContourApproximationModes.ApproxSimple);
             contours.AddRange(labelContours);

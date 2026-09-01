@@ -183,7 +183,7 @@ public class ConnectedComponentsOperator : IOperatorType
 
         // Zero out background (colorByte=0 still gets a Jet color).
         using var bgMask = new Mat();
-        Cv2.Compare(labels, Scalar.All(0), bgMask, CmpTypes.EQ);
+        Cv2.Compare(labels, Scalar.All(0), bgMask, CmpType.EQ);
         colored.SetTo(Scalar.Black, bgMask);
 
         return colored;

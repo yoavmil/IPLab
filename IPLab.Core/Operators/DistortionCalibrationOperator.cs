@@ -275,7 +275,7 @@ public class DistortionCalibrationOperator : IOperatorType
         Cv2.Dilate(mag, dilated, se3, borderType: BorderTypes.Isolated);
 
         using var isLocalMax = new Mat();
-        Cv2.Compare(mag, dilated, isLocalMax, CmpTypes.GE);
+        Cv2.Compare(mag, dilated, isLocalMax, CmpType.GE);
 
         using var magU8 = new Mat();
         Cv2.Normalize(mag, magU8, 0, 255, NormTypes.MinMax, MatType.CV_8U);
