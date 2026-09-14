@@ -83,11 +83,9 @@ An operator turns **red** (failed) in two distinct situations:
 
 `IPLab.Core` is published as a local NuGet package so external solutions can consume it without a source reference. `IPLab.Core/README.md` is the NuGet-facing readme (shown on nuget.org) — it is included in the package via `<PackageReadmeFile>`.
 
-- **Local feed:** `%USERPROFILE%\LocalNuGet\` — this path is fixed; don't search for it or list its contents before packing.
-- **nuget.config** at the repo root registers this feed alongside nuget.org.
-- **Pack command:** `dotnet pack IPLab.Core\IPLab.Core.csproj -c Release -o "%USERPROFILE%\LocalNuGet"` — packs straight into the local feed, skipping the separate copy step.
+- **Pack command:** `dotnet pack IPLab.Core\IPLab.Core.csproj -c Release -o .\nupkg` — always output here, nowhere else. Do not copy or pack into `%USERPROFILE%\LocalNuGet\` or any other feed directory.
 - **Version:** bump `<Version>` in `IPLab.Core\IPLab.Core.csproj` before packing a new release.
-- Consuming solutions add the same `nuget.config` and reference `<PackageReference Include="IPLab.Core" Version="x.y.z" />`.
+- Publishing to nuget.org from the `.\nupkg` output is a manual step the user does themselves — do not upload/push it.
 
 ## MVP Feature List
 

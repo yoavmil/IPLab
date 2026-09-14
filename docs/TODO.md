@@ -132,15 +132,6 @@
     `SimpleBlobDetector.Create` path before swapping it in) and keep the existing ROI
     extraction/back-projection wrapping in `DetectSimpleBlobsOperator` unchanged.
 
-  - **Add a "Both" `Polarity` option** — `SimpleBlobDetector::Params.blobColor` is a single byte (0 or
-    255), so the native detector can only select one polarity per run: "Light on Dark" keeps outer
-    contours of bright regions, "Dark on Light" keeps inner contours of dark holes within bright regions
-    (see the `FilterByColor` explanation above). Add a third `Polarity` option, "Both", that sets
-    `FilterByColor = false` so contours of both topologies pass through (still gated by the other filters —
-    area/circularity/convexity/inertia). Depends on the custom reimplementation above (or must be threaded
-    through `SimpleBlobDetector.Params` directly if done before that lands); note in the operator/docs that
-    with `FilterByColor = false` the output `KeyPoint[]` doesn't indicate which polarity each blob was.
-
 - **Replace `GaussianBlur` with `NoiseFilter` operator** — retire `GaussianBlurOperator` and replace it with a `NoiseFilterOperator` that exposes a `Method` enum (`Gaussian` / `Median`). Gaussian keeps its existing `KernelSize` and `Sigma` parameters (shown always / shown when Method=Gaussian respectively); Median only needs `KernelSize`. Both support ROI via `ApplyImageFilter`. Existing `.ipl` files that reference type `GaussianBlur` will need migration (sed rename + add `Method=Gaussian`).
 
 ## IPLab.Core (Architecture)

@@ -76,6 +76,26 @@ public class DetectSimpleBlobsOperatorTests
     }
 
     [Fact]
+    public void Execute_PolarityBoth_DetectsLightAndDarkBlobsTogether()
+    {
+        // A white blob on black (Light on Dark topology) and a black hole inside a white patch
+        // (Dark on Light topology) side by side. Neither single-polarity setting can find both.
+        using var image = new Mat(150, 300, MatType.CV_8UC1, Scalar.Black);
+        Cv2.Circle(image, new Point(75, 75), 25, Scalar.White, -1);
+
+        Cv2.Rectangle(image, new Rect(150, 25, 100, 100), Scalar.White, -1);
+        Cv2.Circle(image, new Point(225, 75), 20, Scalar.Black, -1);
+
+        var lightOnly = Execute(image, polarity: "Light on Dark", minCircularity: 0.8, minArea: 100);
+        var darkOnly  = Execute(image, polarity: "Dark on Light", minCircularity: 0.8, minArea: 100);
+        var both      = Execute(image, polarity: "Both",          minCircularity: 0.8, minArea: 100);
+
+        Assert.Single(lightOnly);
+        Assert.Single(darkOnly);
+        Assert.Equal(2, both.Length);
+    }
+
+    [Fact]
     public void Execute_NoBlobs_ReturnsEmptyArray()
     {
         using var image = new Mat(100, 100, MatType.CV_8UC1, Scalar.Black);

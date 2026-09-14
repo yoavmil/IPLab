@@ -333,7 +333,7 @@ Supports [ROI](#roi). When an ROI is set, detection runs only within that region
 | Key                  | Label                 | Type   | Connectable | Description                                                       |
 |----------------------|-----------------------|--------|-------------|-------------------------------------------------------------------|
 | `Image`              | Image                 | Object | Yes         | Single-channel input Mat                                          |
-| `Polarity`           | Polarity              | Enum   | No          | `Light on Dark` (default) or `Dark on Light`                      |
+| `Polarity`           | Polarity              | Enum   | No          | `Light on Dark` (default), `Dark on Light`, or `Both`             |
 | `MinCircularity`     | Min Circularity       | Double | No          | Minimum circularity score, exclusive of 0 (0.01–1); higher = rounder |
 | `MinArea`            | Min Area (px²)        | Double | No          | Minimum blob area in pixels²                                      |
 | `MaxArea`            | Max Area (px²)        | Double | No          | Maximum blob area in pixels²                                      |
@@ -459,7 +459,7 @@ Supports [ROI](#roi).
 
 ## CircleFit
 
-Finds a sub-pixel circle around an estimated center. `StripeCount` radial stripes, evenly spaced around the full circle, each scan from `RadiusMin` to `RadiusMax` and call `FindStripeEdgesOperator` internally to locate one edge candidate. The resulting edge points are fitted in three stages: (1) an outlier-resistant seed circle from exhaustive 3-point combinations of the hits, scored by least median of squares (the smallest median squared residual across all hits) — a ~50% breakdown point, since a triple drawn from outliers fits almost nothing else and loses; (2) an algebraic least-squares (Kasa) refit on the hits closest to that seed, classified via a Median Absolute Deviation threshold and capped at the `Consensus` fraction — the MAD threshold only ever shrinks this set below the `Consensus` cap, so well-behaved data still trims to roughly `Consensus`; (3) any remaining points are greedily re-admitted, in ascending-residual order, as long as each one doesn't raise the running mean-square radial error. `Circularity` is one minus the RMS radial error of the final inlier points divided by the fitted radius (1 = perfectly round), computed after outliers are excluded.
+Finds a sub-pixel circle around an estimated center from `StripeCount` radial edge-detection spokes, fit via an outlier-resistant seed and adaptive-threshold refit. **For the full algorithm walkthrough — with diagrams and real algorithm-generated images — see [CIRCLEFIT.md](CIRCLEFIT.md).**
 
 Does not support [ROI](#roi) — the search region is the ring between Radius Min and Radius Max around Center, not a rectangle.
 
@@ -485,23 +485,11 @@ Does not support [ROI](#roi) — the search region is the ring between Radius Mi
 |-------------|-----------------|-------------|
 | Center      | Point2f         | Fitted circle center in full-image coordinates |
 | Radius      | double          | Fitted circle radius |
-| Circularity | double          | One minus the RMS radial error of the inlier points divided by the fitted radius (1 = perfectly round); computed on inliers only. See below. |
+| Circularity | double          | One minus the RMS radial error of the `Points` set divided by the fitted radius (1 = perfectly round). Formula and rationale: [CIRCLEFIT.md](CIRCLEFIT.md#stage-3--points-and-circularity) |
 | Circles     | CircleSegment[] | Zero or one detected circle, matching Center/Radius |
-| Points      | Point2f[]       | Final inlier spoke-edge points used in the fit |
-| Found       | bool            | True when at least 3 inliers survive trimming and Circularity ≥ Min Circularity |
-| DebugImage  | Mat             | BGR image (only when `OutputDebugImage = true`): every spoke's stripe outline in gray, each detected edge point in green (kept inlier) or red (rejected outlier), and the fitted circle in blue |
-
-`Circularity` formula, over the $N$ inlier points $p_i$ remaining after consensus trimming, with fitted center $c$ and radius $R$:
-
-$$
-\text{residual}_i = \left| \, \lVert p_i - c \rVert - R \, \right|
-$$
-
-$$
-\text{Circularity} = \max\left(0, \ 1 - \frac{\sqrt{\dfrac{1}{N}\sum_{i=1}^{N} \text{residual}_i^2}}{R}\right)
-$$
-
-This is a heuristic relative-error score, not a formula with a geometric proof behind it. It penalizes the RMS radial deviation of the inliers as a fraction of the fitted radius, so the same absolute pixel error counts for less at a larger radius.
+| Points      | Point2f[]       | Closest `Consensus` fraction of spoke hits to the fitted circle |
+| Found       | bool            | True when at least 3 points survive selection, Circularity ≥ Min Circularity, and Radius is within [Radius Min, Radius Max] |
+| DebugImage  | Mat             | BGR image (only when `OutputDebugImage = true`): every spoke's stripe outline in gray, each detected edge point in green (in `Points`) or red (not in `Points`), and the fitted circle in blue |
 
 ---
 

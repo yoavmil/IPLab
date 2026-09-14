@@ -20,7 +20,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
     [
         new() { Name = "Image",              Label = "Image",                ConnectableType = typeof(Mat) },
         new() { Name = "Polarity",           Label = "Polarity",             Type = ParameterType.Enum,
-                DefaultValue = "Light on Dark", Options = ["Light on Dark", "Dark on Light"] },
+                DefaultValue = "Light on Dark", Options = ["Light on Dark", "Dark on Light", "Both"] },
         new() { Name = "MinCircularity",     Label = "Min Circularity",      Type = ParameterType.Double, DefaultValue = 0.8,   Min = 0.01, Max = 1.0 },
         new() { Name = "MinArea",            Label = "Min Area (px²)",       Type = ParameterType.Double, DefaultValue = 50.0   },
         new() { Name = "MaxArea",            Label = "Max Area (px²)",       Type = ParameterType.Double, DefaultValue = 50000.0 },
@@ -52,7 +52,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
 
         var p = new SimpleBlobDetector.Params
         {
-            FilterByColor        = true,
+            FilterByColor        = polarity != "Both",
             BlobColor            = (byte)(polarity == "Dark on Light" ? 0 : 255),
             FilterByCircularity  = true,
             MinCircularity       = minCircularity,
