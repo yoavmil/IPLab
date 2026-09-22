@@ -92,7 +92,7 @@ public class ChannelBlobTests
         await executor.RunAllAsync();
 
         KeyPoint[] GetBlobs(string id) =>
-            (KeyPoint[])((Dictionary<string, object?>)executor.IntermediateResults[id]!)["Blobs"]!;
+            (KeyPoint[])executor.IntermediateResults[id].Outputs["Blobs"]!;
 
         var redBlobs   = GetBlobs("O3");
         var greenBlobs = GetBlobs("O4");

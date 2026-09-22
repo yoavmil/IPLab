@@ -62,16 +62,14 @@ See [IPLab.UI/CLAUDE.md](IPLab.UI/CLAUDE.md) for UI-specific rules and Nodify im
 
 ## Operator Status & Failure
 
-An operator turns **red** (failed) in two distinct situations:
+An operator fails in exactly one way: **`Execute` throws.** `FlowEx` catches it, marks the node failed, and (via `IOperatorResult`) records the exception and how long the call ran before it failed. There is no separate "logical failure" signalling convention — no well-known boolean output port (the former `"Found"` convention has been retired; `CircleFitOperator` and `DetectLinearEdgeOperator` used to expose it and now throw instead, matching every other operator).
 
-1. **Exception** — `Execute` throws; `FlowEx` catches it and marks the node failed.
-2. **Logical failure** — `Execute` returns successfully but the operator could not complete its primary task. Each operator defines its own failure criterion; it signals this by throwing an `InvalidOperationException` (or another appropriate exception subtype) with a human-readable message **or** by returning a result dictionary where a well-known boolean port (conventionally `"Found"`) is `false`.
-
-> **Resolved:** Use a `"Found"` output only when logical success/failure is meaningful independently of result count, such as calibration or model fitting. Collection detectors such as `TemplateMatch` report no detections with correctly shaped empty outputs (`Rect[]`, zero-row `Mat`, etc.); an empty collection is a valid successful execution and does not require `Found`.
+**Resolved:** an operator whose primary task didn't succeed (nothing detected/fitted/calibrated) throws `InvalidOperationException` with a message naming which criterion failed. Collection detectors that can legitimately find *nothing* without that being a failure (e.g. `TemplateMatch`, `DetectSimpleBlobs`) return correctly-shaped empty outputs (`Rect[]`, zero-row `Mat`, etc.) instead of throwing — an empty collection is a valid successful execution.
 
 **Per-operator failure criteria (examples):**
-- `DistortionCalibrationOperator` — `Found = false` when fewer than the minimum inlier count of corners survive grid inference (image has no recognisable checkerboard, or parameters don't suit the square size).
-- Collection detection operators - return empty typed outputs when nothing was detected.
+- `DistortionCalibrationOperator` — throws when fewer than the minimum inlier count of corners survive grid inference (image has no recognisable checkerboard, or parameters don't suit the square size).
+- `CircleFitOperator` / `DetectLinearEdgeOperator` — throw when too few edge candidates survive outlier rejection, or when the fit doesn't meet `MinCircularity`/`MinScore`/radius-range criteria. A degenerate/unset ROI is not a failure for `DetectLinearEdgeOperator` — it returns empty outputs (the node hasn't been configured yet, which is expected while building a flow).
+- Collection detection operators — return empty typed outputs when nothing was detected.
 - Transform/filter operators — typically can only fail by exception (bad input size, wrong channel count, etc.).
 
 ## Open Questions

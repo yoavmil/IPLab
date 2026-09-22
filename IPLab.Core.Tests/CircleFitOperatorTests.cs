@@ -54,6 +54,8 @@ public class CircleFitOperatorTests
     }
 
     // ── Found / not-found ────────────────────────────────────────────────────────
+    // "Not found" is now signalled by throwing InvalidOperationException (see CLAUDE.md's
+    // Operator Status & Failure) rather than a Found=false output port.
 
     [Fact]
     public void Found_WhenClearCircle()
@@ -61,7 +63,6 @@ public class CircleFitOperatorTests
         using var image = MakeFilledDiscImage(cx: 200, cy: 200, radius: 80);
         var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100);
 
-        Assert.True((bool)result["Found"]!);
         Assert.Single((CircleSegment[])result["Circles"]!);
 
         var center = (Point2f)result["Center"]!;
@@ -77,22 +78,18 @@ public class CircleFitOperatorTests
     public void NotFound_WhenUniformImage()
     {
         using var image = new Mat(400, 400, MatType.CV_8UC1, new Scalar(128));
-        var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100);
 
-        Assert.False((bool)result["Found"]!);
-        Assert.Empty((CircleSegment[])result["Circles"]!);
-        Assert.Empty((Point2f[])result["Points"]!);
-        Assert.Equal(0.0, (double)result["Radius"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100));
     }
 
     [Fact]
     public void NotFound_WhenRadiusMaxNotGreaterThanRadiusMin()
     {
         using var image = MakeFilledDiscImage(cx: 200, cy: 200, radius: 80);
-        var result = Run(image, centerX: 200, centerY: 200, radiusMin: 80, radiusMax: 80);
 
-        Assert.False((bool)result["Found"]!);
-        Assert.Empty((CircleSegment[])result["Circles"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, centerX: 200, centerY: 200, radiusMin: 80, radiusMax: 80));
     }
 
     // ── Center / radius accuracy ─────────────────────────────────────────────────
@@ -108,7 +105,6 @@ public class CircleFitOperatorTests
         var result = Run(image, centerX: trueCx + 5, centerY: trueCy - 5,
                          radiusMin: trueR - 20, radiusMax: trueR + 20);
 
-        Assert.True((bool)result["Found"]!);
         var center = (Point2f)result["Center"]!;
         var radius = (double)result["Radius"]!;
 
@@ -134,10 +130,9 @@ public class CircleFitOperatorTests
     public void NotFound_ForSquare_WhenMinCircularityTooHigh()
     {
         using var image = MakeFilledSquareImage(cx: 200, cy: 200, halfSide: 80);
-        var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 130,
-                         minCircularity: 0.95);
 
-        Assert.False((bool)result["Found"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 130, minCircularity: 0.95));
     }
 
     [Fact]
@@ -147,7 +142,7 @@ public class CircleFitOperatorTests
         var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 130,
                          minCircularity: 0.85);
 
-        Assert.True((bool)result["Found"]!);
+        Assert.Single((CircleSegment[])result["Circles"]!);
     }
 
     [Fact]
@@ -156,7 +151,6 @@ public class CircleFitOperatorTests
         using var image = MakeFilledDiscImage(cx: 200, cy: 200, radius: 80);
         var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100);
 
-        Assert.True((bool)result["Found"]!);
         Assert.InRange((double)result["Circularity"]!, 0.8, 1.0);
     }
 
@@ -164,10 +158,9 @@ public class CircleFitOperatorTests
     public void NotFound_WhenMinCircularityUnreachable()
     {
         using var image = MakeFilledDiscImage(cx: 200, cy: 200, radius: 80);
-        var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100,
-                         minCircularity: 1.01);
 
-        Assert.False((bool)result["Found"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100, minCircularity: 1.01));
     }
 
     // ── Consensus trimming robustness ────────────────────────────────────────────
@@ -184,7 +177,6 @@ public class CircleFitOperatorTests
         var result = Run(image, centerX: cx, centerY: cy, radiusMin: 60, radiusMax: 110,
                          stripeCount: 16, consensus: 0.8);
 
-        Assert.True((bool)result["Found"]!);
         var radius = (double)result["Radius"]!;
         // With ~1/16 spokes corrupted and Consensus=0.8 (trims ~20%), the fit should stay
         // close to the true radius rather than being pulled toward the bump.
@@ -201,7 +193,6 @@ public class CircleFitOperatorTests
                          stripeCount: 20, consensus: 0.8);
 
         var points = (Point2f[])result["Points"]!;
-        Assert.True((bool)result["Found"]!);
         Assert.InRange(points.Length, 15, 20); // ~80% of 20 stripes, allowing for missed edges
     }
 
@@ -218,7 +209,6 @@ public class CircleFitOperatorTests
         var result = Run(image, centerX: 200, centerY: 200, radiusMin: 60, radiusMax: 100,
                          polarity: "BrightToDark");
 
-        Assert.True((bool)result["Found"]!);
         Assert.InRange((double)result["Radius"]!, 78.0, 82.0);
     }
 
@@ -238,18 +228,16 @@ public class CircleFitOperatorTests
                          consensus: 0.8, minCircularity: 0.5);
 
         var points = (Point2f[])result["Points"]!;
-        var found  = (bool)result["Found"]!;
         var center = (Point2f)result["Center"]!;
         var radius = (double)result["Radius"]!;
 
-        _output.WriteLine($"Found={found} Center=({center.X:F2},{center.Y:F2}) Radius={radius:F3} Points={points.Length}");
+        _output.WriteLine($"Center=({center.X:F2},{center.Y:F2}) Radius={radius:F3} Points={points.Length}");
         foreach (var p in points)
         {
             double d = Math.Sqrt(Math.Pow(p.X - trueCx, 2) + Math.Pow(p.Y - trueCy, 2));
             _output.WriteLine($"  ({p.X:F2},{p.Y:F2})  distFromTrueCenter={d:F2}  residualFromTrueRadius={d - trueR:F2}");
         }
 
-        Assert.True(found);
         Assert.InRange(center.X, trueCx - 3.0, trueCx + 3.0);
         Assert.InRange(center.Y, trueCy - 3.0, trueCy + 3.0);
         Assert.InRange(radius, trueR - 3.0, trueR + 3.0);

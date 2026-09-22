@@ -449,14 +449,15 @@ Supports [ROI](#roi).
 | `ThresholdValue` | Threshold Value | Double | No          | Minimum gradient response; shown when Threshold = Manual (default 10) |
 | `Polarity`       | Polarity        | Enum   | No          | `DarkToBright` (default) — rising edges only; `BrightToDark` — falling edges only |
 | `EdgeSelect`     | Edge Select     | Enum   | No          | Which edge to pick per stripe: `Strongest` (default), `First`, `Last` |
-| `MinScore`       | Min Score       | Double | No          | Minimum fraction [0–1] of stripes that must agree for Found = true (default 0.5) |
+| `MinScore`       | Min Score       | Double | No          | Minimum fraction [0–1] of stripes that must agree, or the operator throws (default 0.5) |
+
+Throws `InvalidOperationException` when fewer than 2 stripe edges survive outlier rejection, or when the inlier fraction falls below `MinScore`.
 
 | Output Port | Type          | Description |
 |-------------|---------------|-------------|
 | Line        | LineSegment2f | Fitted edge line clipped to the ROI rectangle — full height extent, bounded by ROI width — with sub-pixel float endpoints in full-image coordinates |
 | Points      | Point2f[]     | Per-stripe inlier edge positions sorted from one end of the ROI to the other |
 | Score       | double[]      | Gradient response strength at each inlier stripe; parallel to Points |
-| Found       | bool          | True when inlier fraction ≥ Min Score |
 
 ---
 
@@ -481,17 +482,18 @@ Does not support [ROI](#roi) — the search region is the ring between Radius Mi
 | `Polarity`         | Polarity          | Enum   | No          | Scan direction is outward (Radius Min → Radius Max). `DarkToBright` (default) — dark near the inner radius, bright near the outer radius |
 | `EdgeSelect`       | Edge Select       | Enum   | No          | Which edge to pick per spoke: `Strongest` (default), `First` (nearest Radius Min), `Last` (nearest Radius Max) |
 | `Consensus`        | Consensus         | Double | No          | Fraction [0.1–1] of spoke hits kept as inliers after trimming (default 0.8) |
-| `MinCircularity`   | Min Circularity   | Double | No          | Minimum circularity for Found = true (default 0.5) |
+| `MinCircularity`   | Min Circularity   | Double | No          | Minimum circularity, or the operator throws (default 0.5) |
 | `OutputDebugImage` | Output Debug Image| Bool   | No          | When `true` (default `false`), produce the `DebugImage` output. Leave off for batch use to skip the drawing cost. |
+
+Throws `InvalidOperationException` when `RadiusMax ≤ RadiusMin`, when fewer than 3 edge candidates are found across all spokes, when fewer than 3 points survive consensus selection, when `Circularity < MinCircularity`, or when the fitted radius falls outside `[RadiusMin, RadiusMax]`.
 
 | Output Port | Type            | Description |
 |-------------|-----------------|-------------|
 | Center      | Point2f         | Fitted circle center in full-image coordinates |
 | Radius      | double          | Fitted circle radius |
 | Circularity | double          | One minus the RMS radial error of the `Points` set divided by the fitted radius (1 = perfectly round). Formula and rationale: [CIRCLEFIT.md](CIRCLEFIT.md#stage-3--points-and-circularity) |
-| Circles     | CircleSegment[] | Zero or one detected circle, matching Center/Radius |
+| Circles     | CircleSegment[] | The one detected circle, matching Center/Radius |
 | Points      | Point2f[]       | Closest `Consensus` fraction of spoke hits to the fitted circle |
-| Found       | bool            | True when at least 3 points survive selection, Circularity ≥ Min Circularity, and Radius is within [Radius Min, Radius Max] |
 | DebugImage  | Mat             | BGR image (only when `OutputDebugImage = true`): every spoke's stripe outline in gray, each detected edge point in green (in `Points`) or red (not in `Points`), and the fitted circle in blue |
 
 ---

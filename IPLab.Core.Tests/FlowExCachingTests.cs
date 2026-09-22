@@ -44,10 +44,10 @@ public class FlowExCachingTests
             var ex = new FlowEx(flow, enableCaching: true);
 
             await ex.RunAllAsync();
-            var o1After1 = ((IReadOnlyDictionary<string, object?>)ex.IntermediateResults["O1"]!)["Image"];
+            var o1After1 = ex.IntermediateResults["O1"].Outputs["Image"];
 
             await ex.RunAllAsync();
-            var o1After2 = ((IReadOnlyDictionary<string, object?>)ex.IntermediateResults["O1"]!)["Image"];
+            var o1After2 = ex.IntermediateResults["O1"].Outputs["Image"];
 
             // Same object reference proves LoadImage was not re-executed.
             Assert.True(ReferenceEquals(o1After1, o1After2), "LoadImage result should be reused on unchanged second run.");
@@ -92,14 +92,14 @@ public class FlowExCachingTests
             var ex = new FlowEx(flow, enableCaching: true);
 
             await ex.RunAllAsync();
-            var o1After1 = ((IReadOnlyDictionary<string, object?>)ex.IntermediateResults["O1"]!)["Image"];
+            var o1After1 = ex.IntermediateResults["O1"].Outputs["Image"];
             var o2After1 = ex.IntermediateResults["O2"];
 
             // Change a scalar param on O2, leave O1 untouched.
             kernelParam.Value = 5;
 
             await ex.RunAllAsync();
-            var o1After2 = ((IReadOnlyDictionary<string, object?>)ex.IntermediateResults["O1"]!)["Image"];
+            var o1After2 = ex.IntermediateResults["O1"].Outputs["Image"];
             var o2After2 = ex.IntermediateResults["O2"];
 
             Assert.True(ReferenceEquals(o1After1, o1After2), "O1 (LoadImage) should be cached — its params did not change.");

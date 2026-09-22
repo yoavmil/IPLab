@@ -62,32 +62,28 @@ public class DetectLinearEdgeOperatorTests
     }
 
     // ── Found / not-found ────────────────────────────────────────────────────────
+    // "Not found" is now signalled by throwing InvalidOperationException (see CLAUDE.md's
+    // Operator Status & Failure) rather than a Found=false output port. A degenerate/unset
+    // ROI is the one exception: it returns empty outputs instead of throwing.
 
     [Fact]
     public void Found_WhenClearEdgeInRoi()
     {
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         var result = Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0);
-        Assert.True((bool)result["Found"]!);
+        Assert.NotEmpty((Point2f[])result["Points"]!);
     }
 
     [Fact]
     public void NotFound_WhenUniformImage()
     {
         using var image = new Mat(200, 200, MatType.CV_8UC1, new Scalar(128));
-        var result = Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0);
-        Assert.False((bool)result["Found"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0));
     }
 
-    [Fact]
-    public void NotFound_WhenInlierFractionBelowMinScore()
-    {
-        using var image = MakeVerticalEdgeImage(edgeX: 100);
-        var result = Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0,
-                         stripeCount: 4, minScore: 1.0);
-        Assert.IsType<bool>(result["Found"]!);
-    }
-
+    // Covers the "not found" side too: low MinScore succeeds, high MinScore throws
+    // (see Found_UsesInlierFractionThreshold below).
     [Fact]
     public void Found_UsesInlierFractionThreshold()
     {
@@ -97,11 +93,10 @@ public class DetectLinearEdgeOperatorTests
 
         var resultLow  = Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0,
                              stripeCount: 5, minScore: 0.3);
-        var resultHigh = Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0,
-                             stripeCount: 5, minScore: 0.9);
+        Assert.NotEmpty((Point2f[])resultLow["Points"]!);
 
-        Assert.True((bool)resultLow["Found"]!);
-        Assert.False((bool)resultHigh["Found"]!);
+        Assert.Throws<InvalidOperationException>(() =>
+            Run(image, cx: 100, cy: 100, w: 80, h: 100, angleDeg: 0, stripeCount: 5, minScore: 0.9));
     }
 
     // ── Line position ─────────────────────────────────────────────────────────────
@@ -118,7 +113,6 @@ public class DetectLinearEdgeOperatorTests
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         var result = Run(image, cx: cx, cy: cy, w: 80, h: 80, angleDeg: angleDeg);
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
 
         double midX = (line.P1.X + line.P2.X) / 2.0;
@@ -137,7 +131,13 @@ public class DetectLinearEdgeOperatorTests
     {
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         const int imgW = 200, imgH = 200;
-        var result = Run(image, cx: 100, cy: 100, w: 80, h: 60, angleDeg: angleDeg);
+
+        // At 90° the rotated ROI's scan axis runs parallel to this vertical edge instead of
+        // across it, so no stripe detects a transition — a genuine geometric miss, not a bug.
+        // This test only cares about back-projection staying in bounds when a line IS found.
+        Dictionary<string, object?> result;
+        try { result = Run(image, cx: 100, cy: 100, w: 80, h: 60, angleDeg: angleDeg); }
+        catch (InvalidOperationException) { return; }
 
         var line = (LineSegment2f)result["Line"]!;
         foreach (var pt in new[] { line.P1, line.P2 })
@@ -153,7 +153,6 @@ public class DetectLinearEdgeOperatorTests
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         var result = Run(image, cx: 100, cy: 100, w: 80, h: 60, angleDeg: 45.0);
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
         double midX = (line.P1.X + line.P2.X) / 2.0;
         double midY = (line.P1.Y + line.P2.Y) / 2.0;
@@ -171,7 +170,6 @@ public class DetectLinearEdgeOperatorTests
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         var result = Run(image, cx: 100, cy: 100, w: 80, h: 60, angleDeg: 0);
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
         double minY = Math.Min(line.P1.Y, line.P2.Y);
         double maxY = Math.Max(line.P1.Y, line.P2.Y);
@@ -192,7 +190,6 @@ public class DetectLinearEdgeOperatorTests
         var result = Run(image, cx: 100, cy: 100, w: 80, h: h, angleDeg: 0,
                          stripeCount: 10, stripeWidth: 8, minScore: 0.3);
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
         double lineLen = Math.Sqrt(
             Math.Pow(line.P2.X - line.P1.X, 2) + Math.Pow(line.P2.Y - line.P1.Y, 2));
@@ -211,7 +208,6 @@ public class DetectLinearEdgeOperatorTests
         var result = Run(image, cx: cx, cy: cy, w: w, h: h, angleDeg: 0,
                          stripeCount: 8, stripeWidth: 5, minScore: 0.4);
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
 
         double sLo = cx - w / 2.0;  // 120
@@ -233,7 +229,6 @@ public class DetectLinearEdgeOperatorTests
         var result = Run(image, cx: 150, cy: 100, w: 80, h: 100, angleDeg: 0,
                          polarity: "BrightToDark");
 
-        Assert.True((bool)result["Found"]!);
         var line = (LineSegment2f)result["Line"]!;
         double midX = (line.P1.X + line.P2.X) / 2.0;
         Assert.InRange(midX, 147, 153);
@@ -252,7 +247,6 @@ public class DetectLinearEdgeOperatorTests
         var result = Run(image, cx: 100, cy: 100, w: 80, h: 80, angleDeg: angle,
                          polarity: polarity, edgeSelect: edgeSelect);
 
-        Assert.True((bool)result["Found"]!);
         var line  = (LineSegment2f)result["Line"]!;
         double midX = (line.P1.X + line.P2.X) / 2.0;
         Assert.InRange(midX, edgeX - 1.1, edgeX + 0.1);
@@ -286,13 +280,14 @@ public class DetectLinearEdgeOperatorTests
     }
 
     // ── No ROI ────────────────────────────────────────────────────────────────────
+    // A degenerate/unset ROI is not a failure — a freshly added node shouldn't fail before
+    // its ROI is configured — so it returns empty outputs instead of throwing.
 
     [Fact]
     public void NoRoi_ReturnsEmpty()
     {
         using var image = MakeVerticalEdgeImage(edgeX: 100);
         var result = Run(image, cx: 100, cy: 100, w: 0, h: 0, angleDeg: 0);
-        Assert.False((bool)result["Found"]!);
         Assert.Empty((Point2f[])result["Points"]!);
     }
 }

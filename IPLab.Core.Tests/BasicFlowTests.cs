@@ -32,7 +32,7 @@ public class BasicFlowTests
             var executor = new FlowEx(flow);
             await executor.RunAllAsync();
 
-            var result = executor.IntermediateResults["O1"] as Dictionary<string, object?>;
+            var result = executor.IntermediateResults["O1"].Outputs as Dictionary<string, object?>;
             Assert.NotNull(result);
             Assert.Equal(80,   result["Width"]);
             Assert.Equal(60,   result["Height"]);
@@ -65,13 +65,13 @@ public class BasicFlowTests
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O1"]);
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O2"]);
 
-        var loadResult = executor.IntermediateResults["O1"] as Dictionary<string, object?>;
+        var loadResult = executor.IntermediateResults["O1"].Outputs as Dictionary<string, object?>;
         Assert.NotNull(loadResult);
         Assert.Equal(40, loadResult["Width"]);
         Assert.Equal(30, loadResult["Height"]);
         Assert.Null(loadResult["FilePath"]);
 
-        var invertResult = executor.IntermediateResults["O2"] as Dictionary<string, object?>;
+        var invertResult = executor.IntermediateResults["O2"].Outputs as Dictionary<string, object?>;
         using var inverted = invertResult?["Image"] as Mat;
         Assert.NotNull(inverted);
         var pixel = inverted.At<Vec3b>(0, 0);
@@ -150,8 +150,9 @@ public class BasicFlowTests
     // ConvertToGrayscale used to throw when fed an already single-channel Mat (BGR2HSV/BGR2GRAY
     // require a multi-channel source), and FlowEx.RunOperatorAsync swallows that exception into a
     // Failed status rather than propagating it — so the failure was only visible via
-    // executor.Statuses / executor.Exceptions / StatusChanged, never via a thrown exception. The
-    // operator now treats a single-channel input as already grayscale and passes it through.
+    // executor.Statuses / executor.IntermediateResults[id].Exception / StatusChanged, never via a
+    // thrown exception. The operator now treats a single-channel input as already grayscale and
+    // passes it through.
     [Fact]
     public async Task ConvertToGrayscale_OnAlreadyGrayscaleImage_PassesThroughUnchanged()
     {
@@ -173,7 +174,7 @@ public class BasicFlowTests
         await executor.RunAllAsync(CancellationToken.None);
 
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O1"]);
-        using var resultImage = Assert.IsType<Mat>(executor.IntermediateResults["O1"]["Image"]);
+        using var resultImage = Assert.IsType<Mat>(executor.IntermediateResults["O1"].Outputs["Image"]);
         Assert.Equal(1, resultImage.Channels());
         Assert.Equal(100, resultImage.At<byte>(0, 0));
     }

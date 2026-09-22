@@ -77,7 +77,7 @@ await Parallel.ForEachAsync(
             Interlocked.Increment(ref failCount);
 
         var thinning = flow.Def.Operators.First(o => o.Type.TypeName == "Thinning");
-        var result   = executor.IntermediateResults[thinning.Id] as Dictionary<string, object?>;
+        var result   = executor.IntermediateResults[thinning.Id].Outputs as Dictionary<string, object?>;
         if (result?["Image"] is not Mat image || image.Empty())
         {
             Console.Error.WriteLine($"Thinning produced no image for {imagePath}.");
@@ -105,7 +105,7 @@ await Parallel.ForEachAsync(
 
         // Layer 1: original image as background.
         var originalId  = flow.Def.Operators.First(o => o.Type.TypeName == "LoadImage").Id;
-        var loadOutputs = executor.IntermediateResults[originalId] as Dictionary<string, object?>;
+        var loadOutputs = executor.IntermediateResults[originalId].Outputs as Dictionary<string, object?>;
         var debug       = (loadOutputs?["Image"] as Mat)!.Clone();
 
         // Layer 2: skeleton pixels in green.

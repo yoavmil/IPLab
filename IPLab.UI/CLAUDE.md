@@ -19,7 +19,7 @@ See the root [CLAUDE.md](../CLAUDE.md) for project-level context.
 
 - Both `TabControl` elements use `TabStripPlacement="Bottom"`.
 - The pipeline editor Graph tab hosts the `NodifyEditor`.
-- The Inspector right panel contains the Image Preview overlay system and a Data tab. Operator-specific result visualizations (e.g. a new detection type's overlay shape) belong in the Image Preview overlay system. General, cross-cutting Data tab enhancements that apply uniformly across operators (e.g. surfacing per-operator execution time) are normal Data-tab work — see `DataNodeBuilder` below.
+- The Inspector right panel contains the Image Preview overlay system and a Data tab. Operator-specific result visualizations (e.g. a new detection type's overlay shape) belong in the Image Preview overlay system. General, cross-cutting Data tab enhancements that apply uniformly across operators (e.g. the `Duration` entry every operator gets — see `DataNodeBuilder` below) are normal Data-tab work.
 
 ## Ribbon / Toolbar (planned)
 
@@ -64,6 +64,8 @@ Each `OperatorNodeViewModel` has exactly **4 fixed connectors**, one per side, a
 | `RightConnector` | `ConnectionSide.Right` | Row 1, Col 2, `VerticalAlignment="Center"` |
 
 In XAML, each is bound with `DataContext="{Binding TopConnector}"` (etc.) so that Nodify passes the `ConnectorViewModel` — not the node — as the command parameter.
+
+**The header's top-right corner is already occupied by the settings gear button** (`OpenSettingsCommand`) — an execution-duration label was tried there (bottom-right of the same header `Grid`) and removed because it visually overlapped the gear. Per-operator timing lives only in the Data tab (`IOperatorResult.Duration`, see below); don't re-add a node-level duration/status label to that header without a different anchor point.
 
 ## Connection rules
 
@@ -128,6 +130,8 @@ The inspector uses `RControls.ImageViewer` (wrapping `RControls.ImageCanvas`) to
 New output port types are handled automatically — unknown types fall through to the reflection fallback in `DataNodeBuilder.Build` and are rendered as an expandable node whose children are the type's public properties and fields. No change to `DataNodeBuilder` is needed for most new types.
 
 Add an entry to `DataNodeBuilder.TryFormatKnownStruct` only when the type is a small, frequently seen struct where a compact one-liner is worth it (e.g. `Point2f`, `CircleSegment`, `LineSegment2f`). The switch already covers all current OpenCV and IPLab geometry types. For richer objects (classes, records with nested data) the reflection fallback is preferable.
+
+**Executor metadata that isn't a declared output port** (e.g. `Duration`) is added directly in `InspectorViewModel.RebuildDataNodes`, above the loop over `OutputPorts` — it reads from the `IOperatorResult` envelope (`IFlowEx.IntermediateResults`), not from `Outputs`, so it isn't declared on any operator's `OutputPorts` and `DataNodeBuilder` never sees it as a "new type." `Exception` is deliberately *not* duplicated there — it's already shown once via `DataInspectorControl`'s error banner (bound to `SelectedNode.ErrorMessage`).
 
 ## Operator-Specific Editors
 

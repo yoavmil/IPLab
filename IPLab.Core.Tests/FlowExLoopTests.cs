@@ -98,7 +98,7 @@ public class FlowExLoopTests
 
     // Extracts the Out2 array from LoopEnd's accumulated result.
     private static object?[] GetOut2(FlowEx ex) =>
-        (object?[])((IReadOnlyDictionary<string, object?>)ex.IntermediateResults["O4"]!)["Out2"]!;
+        (object?[])ex.IntermediateResults["O4"].Outputs["Out2"]!;
 
     // ---- Serial ----
 

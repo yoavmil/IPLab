@@ -130,7 +130,7 @@ public class ChannelCircleTests
         await executor.RunAllAsync();
 
         CircleSegment[] GetCircles(string id) =>
-            (CircleSegment[])((Dictionary<string, object?>)executor.IntermediateResults[id]!)["Circles"]!;
+            (CircleSegment[])executor.IntermediateResults[id].Outputs["Circles"]!;
 
         var redCircles   = GetCircles("O6");
         var greenCircles = GetCircles("O7");

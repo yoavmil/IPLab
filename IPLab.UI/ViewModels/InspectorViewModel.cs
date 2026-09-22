@@ -98,7 +98,7 @@ public class InspectorViewModel : ViewModelBase
     {
         if (p.IsWired && p.SelectedSource is { } src &&
             _execution.IntermediateResults.TryGetValue(src.OperatorId, out var result) &&
-            result!.TryGetValue(src.Port, out var raw) && raw is IConvertible conv)
+            result!.Outputs.TryGetValue(src.Port, out var raw) && raw is IConvertible conv)
             return conv.ToDouble(null);
         return double.TryParse(p.ValueText, out var v) ? v : 0.0;
     }
@@ -118,11 +118,16 @@ public class InspectorViewModel : ViewModelBase
         if (_selectedNode is null || !_execution.HasResults) return;
 
         _execution.IntermediateResults.TryGetValue(_selectedNode.Id, out var result);
+
+        if (result is not null)
+            DataNodes.Add(DataNodeBuilder.Build("Duration", DurationFormat.Format(result.Duration),
+                path: $"{_selectedNode.Id}/Duration", expandedPaths: _expandedPaths));
+
         var ports = _selectedNode.Operator.Type.OutputPorts;
 
         foreach (var port in ports)
         {
-            var value    = ResultUnwrapper.GetPortValue(result, port.Name);
+            var value    = ResultUnwrapper.GetPortValue(result?.Outputs, port.Name);
             var rootPath = $"{_selectedNode.Id}/{port.Name}";
             DataNodes.Add(DataNodeBuilder.Build(port.Name, value, port.IsDisplayImage,
                 path: rootPath, expandedPaths: _expandedPaths));
@@ -135,28 +140,29 @@ public class InspectorViewModel : ViewModelBase
             return new InspectorState() with { Roi = CurrentRoi };
 
         _execution.IntermediateResults.TryGetValue(_selectedNode.Id, out var result);
+        var outputs = result?.Outputs;
         var contextImage = GetContextImage(flow);
 
-        var circles = Unwrap<CircleSegment[]>(result);
+        var circles = Unwrap<CircleSegment[]>(outputs);
         if (circles is not null)
             return new InspectorState(Image: contextImage, Circles: circles) with { Roi = CurrentRoi };
 
-        var blobs = Unwrap<KeyPoint[]>(result);
+        var blobs = Unwrap<KeyPoint[]>(outputs);
         if (blobs is not null)
             return new InspectorState(Image: contextImage, Blobs: blobs) with { Roi = CurrentRoi };
 
-        var rectangles = Unwrap<Rect[]>(result);
+        var rectangles = Unwrap<Rect[]>(outputs);
         if (rectangles is not null)
             return new InspectorState(Image: contextImage, Rectangles: rectangles) with { Roi = CurrentRoi };
 
         // Lines, crosses, and contours can co-exist; collect all before returning.
-        var contoursF = Unwrap<Point2f[][]>(result);
-        var contoursI = Unwrap<OpenCvSharp.Point[][]>(result);
+        var contoursF = Unwrap<Point2f[][]>(outputs);
+        var contoursI = Unwrap<OpenCvSharp.Point[][]>(outputs);
         var contours  = contoursF
             ?? contoursI?.Select(c => c.Select(p => new Point2f(p.X, p.Y)).ToArray()).ToArray();
-        var lines    = Unwrap<LineSegment2f[]>(result);
-        var oldLines = Unwrap<LineSegmentPoint[]>(result);
-        var crosses  = Unwrap<Point2f[]>(result);
+        var lines    = Unwrap<LineSegment2f[]>(outputs);
+        var oldLines = Unwrap<LineSegmentPoint[]>(outputs);
+        var crosses  = Unwrap<Point2f[]>(outputs);
 
         if (oldLines is not null)
         {
@@ -168,7 +174,7 @@ public class InspectorViewModel : ViewModelBase
             lines = lines is null ? convertedOldLines : [.. lines, .. convertedOldLines];
         }
 
-        if (UnwrapStruct<LineSegment2f>(result) is LineSegment2f seg)
+        if (UnwrapStruct<LineSegment2f>(outputs) is LineSegment2f seg)
         {
             lines = lines is null ? [seg] : [.. lines, seg];
         }
@@ -247,7 +253,7 @@ public class InspectorViewModel : ViewModelBase
                     : (IReadOnlyList<OutputPortDescriptor>)[new OutputPortDescriptor { Name = "Image", DataType = typeof(Mat) }];
                 foreach (var port in ports.Where(p => p.IsDisplayImage))
                 {
-                    if (!result.TryGetValue(port.Name, out var val)) continue;
+                    if (!result.Outputs.TryGetValue(port.Name, out var val)) continue;
                     TryAddImage(images, mats, oldImages, oldMats, id, port.Name, val as Mat);
                 }
             }

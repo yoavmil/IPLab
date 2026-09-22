@@ -57,7 +57,6 @@ public class CircleFitOperator : IOperatorType
         new() { Name = "Circularity", DataType = typeof(double) },
         new() { Name = "Circles",     DataType = typeof(CircleSegment[]) },
         new() { Name = "Points",      DataType = typeof(Point2f[]) },
-        new() { Name = "Found",       DataType = typeof(bool) },
         new() { Name = "DebugImage",  DataType = typeof(Mat), IsDisplayImage = true },
     ];
 
@@ -89,7 +88,7 @@ public class CircleFitOperator : IOperatorType
             throw new InvalidOperationException("CircleFit requires a single-channel (grayscale) image.");
 
         if (radiusMax <= radiusMin)
-            return MakeEmpty(outputDebugImage ? BuildDebugImage(image, [], [], [], null) : null);
+            throw new InvalidOperationException("CircleFit requires RadiusMax > RadiusMin.");
 
         double midRadius  = (radiusMin + radiusMax) / 2.0;
         double scanLength = radiusMax - radiusMin;
@@ -125,10 +124,7 @@ public class CircleFitOperator : IOperatorType
             .ToList();
 
         if (hits.Count < 3)
-        {
-            var debug = outputDebugImage ? BuildDebugImage(image, spokeRois, hitPoints, [], null) : null;
-            return MakeEmpty(debug);
-        }
+            throw new InvalidOperationException($"CircleFit found only {hits.Count} edge candidate(s) across {stripeCount} spokes; need at least 3.");
 
         // ── Stage 1: robust seed via exhaustive minimal-subset RANSAC ────────────────────
         // An unweighted fit over every hit has no outlier resistance: a handful of grossly wrong
@@ -178,11 +174,15 @@ public class CircleFitOperator : IOperatorType
         double rmsResid = Math.Sqrt(sumSq / kept.Count);
         double circularity = fitR > 1e-6 ? Math.Max(0.0, 1.0 - rmsResid / fitR) : 0.0;
 
-        bool found = kept.Count >= 3 && circularity >= minCircularity
-                     && fitR >= radiusMin && fitR <= radiusMax;
+        if (kept.Count < 3)
+            throw new InvalidOperationException($"CircleFit kept only {kept.Count} consensus point(s) after outlier trimming; need at least 3.");
+        if (circularity < minCircularity)
+            throw new InvalidOperationException($"CircleFit circularity {circularity:F3} is below MinCircularity {minCircularity:F3}.");
+        if (fitR < radiusMin || fitR > radiusMax)
+            throw new InvalidOperationException($"CircleFit radius {fitR:F2} is outside [RadiusMin, RadiusMax] = [{radiusMin:F2}, {radiusMax:F2}].");
 
         var center  = new Point2f((float)fitCx, (float)fitCy);
-        var circles = found ? new[] { new CircleSegment(center, (float)fitR) } : Array.Empty<CircleSegment>();
+        var circles = new[] { new CircleSegment(center, (float)fitR) };
 
         var keptSpokes = new HashSet<int>(kept.Select(h => h.spoke));
         Mat? debugImage = outputDebugImage
@@ -191,26 +191,14 @@ public class CircleFitOperator : IOperatorType
 
         return new Dictionary<string, object?>
         {
-            ["Center"]      = found ? center : default(Point2f),
-            ["Radius"]      = found ? fitR : 0.0,
+            ["Center"]      = center,
+            ["Radius"]      = fitR,
             ["Circularity"] = circularity,
             ["Circles"]     = circles,
             ["Points"]      = kept.Select(h => h.point).ToArray(),
-            ["Found"]       = found,
             ["DebugImage"]  = debugImage,
         };
     }
-
-    private static Dictionary<string, object?> MakeEmpty(Mat? debugImage) => new()
-    {
-        ["Center"]      = default(Point2f),
-        ["Radius"]      = 0.0,
-        ["Circularity"] = 0.0,
-        ["Circles"]     = Array.Empty<CircleSegment>(),
-        ["Points"]      = Array.Empty<Point2f>(),
-        ["Found"]       = false,
-        ["DebugImage"]  = debugImage,
-    };
 
     private static double Distance(Point2f p, double cx, double cy)
     {

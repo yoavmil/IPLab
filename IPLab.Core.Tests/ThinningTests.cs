@@ -27,7 +27,7 @@ public class ThinningTests
             .Select(kv => $"{kv.Key}={kv.Value}");
         Assert.True(!failed.Any(), "Operators failed: " + string.Join(", ", failed));
 
-        var result = executor.IntermediateResults["O5"] as Dictionary<string, object?>;
+        var result = executor.IntermediateResults["O5"].Outputs as Dictionary<string, object?>;
         var image  = result?["Image"] as Mat;
 
         Assert.NotNull(image);

@@ -44,7 +44,6 @@ public class DetectLinearEdgeOperator : IOperatorType
         new() { Name = "Line",   DataType = typeof(LineSegment2f) },
         new() { Name = "Points", DataType = typeof(Point2f[]) },
         new() { Name = "Score",  DataType = typeof(double[]) },
-        new() { Name = "Found",  DataType = typeof(bool) },
         ..RoiParameters.OutputPorts,
     ];
 
@@ -63,22 +62,18 @@ public class DetectLinearEdgeOperator : IOperatorType
         if (image.Channels() != 1)
             throw new InvalidOperationException("DetectLinearEdge requires a single-channel (grayscale) image.");
 
-        Dictionary<string, object?> MakeEmpty()
+        var roi = RoiParameters.Extract(parameters);
+        if (roi is null || roi.Width <= 0 || roi.Height <= 0)
         {
-            var d = new Dictionary<string, object?>
+            var empty = new Dictionary<string, object?>
             {
                 ["Line"]   = default(LineSegment2f),
                 ["Points"] = Array.Empty<Point2f>(),
                 ["Score"]  = Array.Empty<double>(),
-                ["Found"]  = false,
             };
-            RoiParameters.AddToOutputs(d, parameters);
-            return d;
+            RoiParameters.AddToOutputs(empty, parameters);
+            return empty;
         }
-
-        var roi = RoiParameters.Extract(parameters);
-        if (roi is null || roi.Width <= 0 || roi.Height <= 0)
-            return MakeEmpty();
 
         var minScore = Convert.ToDouble(parameters.GetValueOrDefault("MinScore") ?? 0.5);
 
@@ -138,48 +133,46 @@ public class DetectLinearEdgeOperator : IOperatorType
             inliers.RemoveAt(worstIdx);
         }
 
-        bool found = inliers.Count >= 2 && (double)inliers.Count / stripeCount >= minScore;
+        if (inliers.Count < 2 || (double)inliers.Count / stripeCount < minScore)
+            throw new InvalidOperationException(
+                $"DetectLinearEdge kept only {inliers.Count}/{stripeCount} stripe edges after outlier rejection " +
+                $"(score {(double)inliers.Count / stripeCount:F2} is below MinScore {minScore:F2}).");
 
         // ── Segment spanning full ROI height ──────────────────────────────────────
 
-        LineSegment2f segment = default;
-
-        if (found)
+        // Line fit on all inliers: scan pos s = lineA*t + lineB
+        double lineA = 0, lineB = 0;
         {
-            // Line fit on all inliers: scan pos s = lineA*t + lineB
-            double lineA = 0, lineB = 0;
-            {
-                int n = inliers.Count;
-                double sumT = 0, sumS = 0, sumTT = 0, sumTS = 0;
-                foreach (var (_, _, s, t) in inliers) { sumT += t; sumS += s; sumTT += t * t; sumTS += t * s; }
-                double den2 = n * sumTT - sumT * sumT;
-                lineA = Math.Abs(den2) > 1e-10 ? (n * sumTS - sumT * sumS) / den2 : 0.0;
-                lineB = (sumS - lineA * sumT) / n;
-            }
-
-            // Endpoints clamped to the ROI rectangle in (s, t) space.
-            // t is the coordinate along the height axis; s = lineA*t + lineB along the scan axis.
-            // Clip the t-extent so that s also stays within [sCenter ± W/2].
-            Point2f LinePoint(double t) => new(
-                (float)((lineA * t + lineB) * ux + t * vx),
-                (float)((lineA * t + lineB) * uy + t * vy));
-
-            double tCenter = roi.CX * vx + roi.CY * vy;
-            double sCenter = roi.CX * ux + roi.CY * uy;
-            double tLo = tCenter - roi.Height / 2.0;
-            double tHi = tCenter + roi.Height / 2.0;
-
-            if (Math.Abs(lineA) > 1e-10)
-            {
-                double tAtSlo = (sCenter - roi.Width / 2.0 - lineB) / lineA;
-                double tAtShi = (sCenter + roi.Width / 2.0 - lineB) / lineA;
-                if (tAtSlo > tAtShi) { double tmp = tAtSlo; tAtSlo = tAtShi; tAtShi = tmp; }
-                tLo = Math.Max(tLo, tAtSlo);
-                tHi = Math.Min(tHi, tAtShi);
-            }
-
-            segment = new LineSegment2f(LinePoint(tLo), LinePoint(tHi));
+            int n = inliers.Count;
+            double sumT = 0, sumS = 0, sumTT = 0, sumTS = 0;
+            foreach (var (_, _, s, t) in inliers) { sumT += t; sumS += s; sumTT += t * t; sumTS += t * s; }
+            double den2 = n * sumTT - sumT * sumT;
+            lineA = Math.Abs(den2) > 1e-10 ? (n * sumTS - sumT * sumS) / den2 : 0.0;
+            lineB = (sumS - lineA * sumT) / n;
         }
+
+        // Endpoints clamped to the ROI rectangle in (s, t) space.
+        // t is the coordinate along the height axis; s = lineA*t + lineB along the scan axis.
+        // Clip the t-extent so that s also stays within [sCenter ± W/2].
+        Point2f LinePoint(double t) => new(
+            (float)((lineA * t + lineB) * ux + t * vx),
+            (float)((lineA * t + lineB) * uy + t * vy));
+
+        double tCenter = roi.CX * vx + roi.CY * vy;
+        double sCenter = roi.CX * ux + roi.CY * uy;
+        double tLo = tCenter - roi.Height / 2.0;
+        double tHi = tCenter + roi.Height / 2.0;
+
+        if (Math.Abs(lineA) > 1e-10)
+        {
+            double tAtSlo = (sCenter - roi.Width / 2.0 - lineB) / lineA;
+            double tAtShi = (sCenter + roi.Width / 2.0 - lineB) / lineA;
+            if (tAtSlo > tAtShi) { double tmp = tAtSlo; tAtSlo = tAtShi; tAtShi = tmp; }
+            tLo = Math.Max(tLo, tAtSlo);
+            tHi = Math.Min(tHi, tAtShi);
+        }
+
+        var segment = new LineSegment2f(LinePoint(tLo), LinePoint(tHi));
 
         // Sort inliers by t so Points[0]..Points[N-1] run from one end of the ROI to the other.
         inliers.Sort((a, b) => a.t.CompareTo(b.t));
@@ -189,7 +182,6 @@ public class DetectLinearEdgeOperator : IOperatorType
             ["Line"]   = segment,
             ["Points"] = inliers.Select(h => h.point).ToArray(),
             ["Score"]  = inliers.Select(h => h.score).ToArray(),
-            ["Found"]  = found,
         };
         RoiParameters.AddToOutputs(outputs, parameters);
         return outputs;

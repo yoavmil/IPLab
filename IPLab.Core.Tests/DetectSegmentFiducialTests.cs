@@ -1,3 +1,4 @@
+using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
 using IPLab.Core.Operators;
 using IPLab.Core.Runtime;
@@ -79,8 +80,8 @@ public class DetectSegmentFiducialTests
     public async Task FiducialSegments_BothFound()
     {
         var (r3, r4) = await RunFlow();
-        Assert.True((bool)r3["Found"]!,  "Bottom edge not found");
-        Assert.True((bool)r4["Found"]!,  "Left edge not found");
+        Assert.Null(r3.Exception);
+        Assert.Null(r4.Exception);
     }
 
     [Fact]
@@ -96,19 +97,18 @@ public class DetectSegmentFiducialTests
 
     // ── Helpers ───────────────────────────────────────────────────────────────────
 
-    private static async Task<(Dictionary<string, object?> r3, Dictionary<string, object?> r4)> RunFlow()
+    private static async Task<(IOperatorResult r3, IOperatorResult r4)> RunFlow()
     {
         var flow     = BuildFlow(ImagePath);
         var executor = new FlowEx(flow);
         await executor.RunAllAsync();
-        var r3 = (Dictionary<string, object?>)executor.IntermediateResults["O3"]!;
-        var r4 = (Dictionary<string, object?>)executor.IntermediateResults["O4"]!;
+        var r3 = executor.IntermediateResults["O3"];
+        var r4 = executor.IntermediateResults["O4"];
         return (r3, r4);
     }
 
-    private static (LineSegment2f, LineSegment2f) Segments(
-        Dictionary<string, object?> r3, Dictionary<string, object?> r4) =>
-        ((LineSegment2f)r3["Line"]!, (LineSegment2f)r4["Line"]!);
+    private static (LineSegment2f, LineSegment2f) Segments(IOperatorResult r3, IOperatorResult r4) =>
+        ((LineSegment2f)r3.Outputs["Line"]!, (LineSegment2f)r4.Outputs["Line"]!);
 
     private static ((double x, double y) d3, (double x, double y) d4) Directions(
         LineSegment2f s3, LineSegment2f s4)

@@ -25,8 +25,8 @@ var flow = FlowDefSerializer.Deserialize(File.ReadAllText("my-flow.ipl"));
 var executor = new FlowEx(flow);
 await executor.RunAllAsync(CancellationToken.None);
 
-// Read a result
-var image = executor.IntermediateResults["O1"]["Image"] as Mat;
+// Read a result — each entry carries the operator's outputs, Execute duration, and exception (if it failed)
+var image = executor.IntermediateResults["O1"].Outputs["Image"] as Mat;
 ```
 
 ## Building flows in code

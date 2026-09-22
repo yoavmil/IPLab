@@ -21,12 +21,6 @@
 
 - **FPS counter in status bar during continuous run** — while `IsRunningContinuous` is active, replace or augment the status bar text at the bottom right with a live FPS readout (e.g. "12 fps"). Measure wall-clock time between consecutive `UpdateSelectedImage` calls and display a rolling average. Hide the counter when continuous run stops.
 
-- **Per-operator execution timing** — record how long each operator's `Execute` call takes (wall-clock, excluding queue wait) and surface it two ways:
-  - **Node label** — display the duration in the bottom-right corner of the operator node (e.g. "14 ms") so the user can spot bottlenecks at a glance.
-  - **Data tab output** — expose execution time as an output on *every* operator, shown above (before) any of the operator's own declared outputs in the Data tab tree. This is a uniform, cross-cutting addition (not operator-specific), so it applies to all operators without each `IOperatorType` implementation declaring it itself. Likely mechanism: `FlowEx.RunOperatorAsync` times the `Execute` call and injects a synthetic entry (e.g. `"ExecutionTime"` → `TimeSpan`/ms) into the result dictionary it stores in `IntermediateResults`, ordered first — `DataNodeBuilder` already builds its tree from the actual runtime result dictionary (not strictly `OutputPorts`), so this shouldn't require touching every operator's schema. Confirm this mechanism when implementing.
-  - Reset on `ClearResults`; also thread through loop-body iteration harvesting in `RunLoopBodyAsync` (mirror the existing per-iteration result/status harvest pattern).
-  - Not started — design only, captured here per user request pending implementation.
-
 - **Application settings dialog** — a modal settings window (accessible from a toolbar button or Tools menu) that stores preferences in a small JSON file next to the executable (or in `%AppData%\IPLab\settings.json`). Initial settings to expose:
   - **Inspector overlay colors** — one color-picker per overlay type: ROI rectangle, stripe region, circles/blobs, contours, line segments. Defaults match the current hard-coded colors in `InspectorControl`. Changes take effect immediately (live preview while the picker is open). Colors are passed into `InspectorControl.RedrawAnnotations` instead of being hard-coded there. call it legend.
 
@@ -129,8 +123,6 @@
   remain operator-owned behind a common interface, or be managed by `FlowEx`. The design must cover
   cache lifetime, thread safety, file-change invalidation, memory limits, and disposal of native
   resources.
-
-- **Formalize operator success/failure signalling** — currently operators signal failure only by throwing an exception. For detection/calibration operators that "found nothing" this is a logical failure, not an error, but there is no typed contract for it. Consider a convention such as a well-known `bool` port (e.g. `Found`) checked by `FlowEx` to mark the node red without treating it as an unhandled exception, or an `IOperatorResult` wrapper that carries both the outputs and a success flag. Either approach should be decided together with the uniform return convention above so the two land as a single interface change.
 
 - **Multiple LoadImage operators in one flow** — the current design assumes a single `LoadImageOperator` as the flow's image source. When multiple loaders exist (e.g. for a two-image comparison flow), the following are unresolved: which loader's thumbnail strip is shown and where; whether switching the active image on one loader triggers a full re-run or only the sub-graph downstream of that loader; and how `FlowEx` resolves execution order when two independent source nodes both feed the same downstream operator. Define the execution and UI model before adding multi-source flows.
 

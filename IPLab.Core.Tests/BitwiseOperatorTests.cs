@@ -60,7 +60,7 @@ public class BitwiseOperatorTests
         var executor = new FlowEx(BuildFlow(a, b, operation));
         await executor.RunAllAsync();
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O3"]);
-        using var result = (Mat)executor.IntermediateResults["O3"]["Image"]!;
+        using var result = (Mat)executor.IntermediateResults["O3"].Outputs["Image"]!;
         Assert.Equal(MatType.CV_8UC1, result.Type());
         return result.At<byte>(0, 0);
     }
@@ -139,7 +139,7 @@ public class BitwiseOperatorTests
         var executor = new FlowEx(BuildColorFlow(a, bv, operation));
         await executor.RunAllAsync();
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O3"]);
-        using var result = (Mat)executor.IntermediateResults["O3"]["Image"]!;
+        using var result = (Mat)executor.IntermediateResults["O3"].Outputs["Image"]!;
         Assert.Equal(MatType.CV_8UC3, result.Type());
         return result.At<Vec3b>(0, 0);
     }

@@ -60,7 +60,7 @@ public class ConvertToGrayscaleTests
 
         await executor.RunAllAsync();
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O2"]);
-        var result = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(executor.IntermediateResults["O2"]);
+        var result = executor.IntermediateResults["O2"].Outputs;
         var output = Assert.IsType<Mat>(result["Image"]);
         Assert.Equal(1, output.Channels());
         Assert.Equal(128, output.At<byte>(0, 0));
@@ -94,7 +94,7 @@ public class ConvertToGrayscaleTests
         await executor.RunAllAsync();
 
         Assert.Equal(OperatorStatus.Success, executor.Statuses["O2"]);
-        var result = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(executor.IntermediateResults["O2"]);
+        var result = executor.IntermediateResults["O2"].Outputs;
         var output = Assert.IsType<Mat>(result["Image"]);
         Assert.Equal(1, output.Channels());
     }

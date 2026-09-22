@@ -110,7 +110,7 @@ public class ConnectedComponentsTests
         await executor.RunAllAsync();
 
         int Count(string id) =>
-            (int)((Dictionary<string, object?>)executor.IntermediateResults[id]!)["Count"]!;
+            (int)executor.IntermediateResults[id].Outputs["Count"]!;
 
         Assert.Equal(3, Count("O6"));
         Assert.Equal(4, Count("O7"));
@@ -171,7 +171,7 @@ public class ConnectedComponentsTests
         var executor = new FlowEx(flow);
         await executor.RunAllAsync();
 
-        var result = (Dictionary<string, object?>)executor.IntermediateResults["O4"]!;
+        var result = executor.IntermediateResults["O4"].Outputs;
         var count  = (int)result["Count"]!;
 
         Assert.Equal(9, count);

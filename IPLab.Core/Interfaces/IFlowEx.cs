@@ -13,18 +13,12 @@ public interface IFlowEx
     /// <summary>Runs a single operator by ID without re-running its predecessors.</summary>
     Task RunSingleAsync(string operatorId, CancellationToken ct = default);
     /// <summary>
-    /// Intermediate results keyed by operator ID. Each entry is a port dictionary mapping port name
-    /// to the produced value, matching <c>IOperatorType.Execute</c>'s return convention.
+    /// Intermediate results keyed by operator ID. Each entry carries the operator's output-port
+    /// dictionary, its <c>Execute</c> call duration, and its exception if it failed.
     /// </summary>
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> IntermediateResults { get; }
+    IReadOnlyDictionary<string, IOperatorResult> IntermediateResults { get; }
     /// <summary>Current execution status for each operator, keyed by operator ID.</summary>
     IReadOnlyDictionary<string, OperatorStatus> Statuses { get; }
-    /// <summary>
-    /// The exception from each operator's most recent run, keyed by operator ID. Present only for
-    /// operators whose <see cref="Statuses"/> entry is <see cref="OperatorStatus.Failed"/>; absent
-    /// (not just null) otherwise, including after a rerun that succeeded.
-    /// </summary>
-    IReadOnlyDictionary<string, Exception> Exceptions { get; }
     /// <summary>Clears all cached results and resets all operator statuses to <see cref="OperatorStatus.NotRun"/>.</summary>
     void ClearResults();
 

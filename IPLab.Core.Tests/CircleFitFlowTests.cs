@@ -24,12 +24,16 @@ public class CircleFitFlowTests
 
         await executor.RunAllAsync();
 
-        var failed = executor.Statuses
-            .Where(kv => kv.Value != OperatorStatus.Success)
-            .Select(kv => $"{kv.Key}={kv.Value}");
-        Assert.True(!failed.Any(), "Operators failed: " + string.Join(", ", failed));
+        // The loop (O6) iterates over ConnectedComponents.Stats, which includes row 0 = the
+        // background component (see docs/TODO.md's LoopStart IndexBegin/IndexEnd item — not yet
+        // implemented, so this flow can't skip it declaratively). CircleFit (O8) legitimately
+        // throws for that one iteration (a whole-ROI bounding box yields nonsensical radius
+        // bounds), which now correctly surfaces as a Failed status on the loop operators (O6-O8)
+        // rather than being silently swallowed as a Found=false output — so the loop as a whole
+        // is expected to report Failed even though every real grid cell succeeds.
+        Assert.Equal(OperatorStatus.Failed, executor.Statuses["O6"]);
 
-        var loopEnd = executor.IntermediateResults["O7"] as Dictionary<string, object?>;
+        var loopEnd = executor.IntermediateResults["O7"].Outputs as Dictionary<string, object?>;
         Assert.NotNull(loopEnd);
 
         var circlesPerIteration = (object?[])loopEnd["Out2"]!;

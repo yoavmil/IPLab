@@ -196,7 +196,7 @@ public class MainViewModel : ViewModelBase
 
         if (!_execution.IntermediateResults.TryGetValue(source.OperatorId, out var raw))
             return null;
-        return raw!.GetValueOrDefault(source.Port);
+        return raw!.Outputs.GetValueOrDefault(source.Port);
     }
 
     private void NewFlow()

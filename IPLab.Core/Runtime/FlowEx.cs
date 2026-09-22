@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
 using IPLab.Core.Utilities;
@@ -8,9 +9,10 @@ namespace IPLab.Core.Runtime;
 /// <summary>Async runtime executor for a processing flow. Resolves parameters, respects dependency order, and optionally caches results.</summary>
 public class FlowEx : IFlowEx
 {
-    private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, object?>> _results = new();
+    private static readonly IReadOnlyDictionary<string, object?> EmptyOutputs = new Dictionary<string, object?>();
+
+    private readonly ConcurrentDictionary<string, IOperatorResult> _results = new();
     private readonly ConcurrentDictionary<string, OperatorStatus> _statuses;
-    private readonly ConcurrentDictionary<string, Exception> _exceptions = new();
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, object?>> _paramSnapshot = new();
 
     private IFlowDef _flow;
@@ -36,7 +38,7 @@ public class FlowEx : IFlowEx
     }
 
     /// <summary>Initializes a sub-flow executor pre-seeded with results from an outer execution context.</summary>
-    internal FlowEx(IFlowDef flow, IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> seed)
+    internal FlowEx(IFlowDef flow, IReadOnlyDictionary<string, IOperatorResult> seed)
     {
         _flow = flow;
         _enableCaching = false;
@@ -59,7 +61,6 @@ public class FlowEx : IFlowEx
         foreach (var id in _statuses.Keys.Where(id => !newIds.Contains(id)).ToList())
         {
             _statuses.TryRemove(id, out _);
-            _exceptions.TryRemove(id, out _);
             _results.TryRemove(id, out _);
             _paramSnapshot.TryRemove(id, out _);
         }
@@ -68,11 +69,9 @@ public class FlowEx : IFlowEx
     }
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> IntermediateResults => _results;
+    public IReadOnlyDictionary<string, IOperatorResult> IntermediateResults => _results;
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, OperatorStatus> Statuses => _statuses;
-    /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Exception> Exceptions => _exceptions;
 
     /// <inheritdoc/>
     public event Action<string, OperatorStatus, Exception?>? StatusChanged;
@@ -152,7 +151,6 @@ public class FlowEx : IFlowEx
     {
         _results.Clear();
         _paramSnapshot.Clear();
-        _exceptions.Clear();
         foreach (var key in _statuses.Keys)
             _statuses[key] = OperatorStatus.NotRun;
     }
@@ -169,20 +167,33 @@ public class FlowEx : IFlowEx
             var cacheKey = BuildCacheKey(op, resolved);
 
             if (_enableCaching &&
-                _results.ContainsKey(op.Id) &&
+                _results.TryGetValue(op.Id, out var cached) &&
+                cached.Exception is null &&
                 _paramSnapshot.TryGetValue(op.Id, out var snapshot) &&
                 ParamsEqual(cacheKey, snapshot))
             {
                 SetStatus(op.Id, OperatorStatus.Success, null);
-                return _results[op.Id];
+                return cached.Outputs;
             }
 
             SetStatus(op.Id, OperatorStatus.Running, null);
-            var result = await Task.Run(() => op.Type.Execute(resolved), ct);
-            _results[op.Id] = result;
-            _paramSnapshot[op.Id] = cacheKey;
-            SetStatus(op.Id, OperatorStatus.Success, null);
-            return result;
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                var result = await Task.Run(() => op.Type.Execute(resolved), ct);
+                sw.Stop();
+                _results[op.Id] = new OperatorResult(result, sw.Elapsed, null);
+                _paramSnapshot[op.Id] = cacheKey;
+                SetStatus(op.Id, OperatorStatus.Success, null);
+                return result;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                sw.Stop();
+                _results[op.Id] = new OperatorResult(EmptyOutputs, sw.Elapsed, ex);
+                SetStatus(op.Id, OperatorStatus.Failed, ex);
+                return null;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -191,6 +202,10 @@ public class FlowEx : IFlowEx
         }
         catch (Exception ex)
         {
+            // Failed before Execute even started (e.g. ResolveParameters found a failed upstream
+            // dependency) — no Execute duration to report, but still record the failure so
+            // IntermediateResults reflects every attempted operator, not just ones that ran.
+            _results[op.Id] = new OperatorResult(EmptyOutputs, TimeSpan.Zero, ex);
             SetStatus(op.Id, OperatorStatus.Failed, ex);
             return null;
         }
@@ -206,13 +221,23 @@ public class FlowEx : IFlowEx
         var probeParams = baseParams.ToDictionary(kv => kv.Key, kv => kv.Value);
         probeParams["Index"] = 0;
         SetStatus(ctx.Start.Id, OperatorStatus.Running, null);
+        var probeSw = Stopwatch.StartNew();
         IReadOnlyDictionary<string, object?> probeResult;
         try { probeResult = ctx.Start.Type.Execute(probeParams); }
-        catch (Exception ex) { SetStatus(ctx.Start.Id, OperatorStatus.Failed, ex); return; }
+        catch (Exception ex)
+        {
+            probeSw.Stop();
+            _results[ctx.Start.Id] = new OperatorResult(EmptyOutputs, probeSw.Elapsed, ex);
+            SetStatus(ctx.Start.Id, OperatorStatus.Failed, ex);
+            return;
+        }
+        probeSw.Stop();
+        var probeElapsed = probeSw.Elapsed;
         if (!TryGetLoopCount(probeResult, out int count))
         {
-            SetStatus(ctx.Start.Id, OperatorStatus.Failed,
-                new InvalidOperationException("LoopStart did not produce a Count output."));
+            var ex = new InvalidOperationException("LoopStart did not produce a Count output.");
+            _results[ctx.Start.Id] = new OperatorResult(EmptyOutputs, probeElapsed, ex);
+            SetStatus(ctx.Start.Id, OperatorStatus.Failed, ex);
             return;
         }
 
@@ -226,8 +251,9 @@ public class FlowEx : IFlowEx
 
         if (mode == LoopMode.Discrete && (startIndex < 0 || startIndex >= count))
         {
-            SetStatus(ctx.Start.Id, OperatorStatus.Failed,
-                new InvalidOperationException($"LoopStart Index {startIndex} is outside the source range 0..{count - 1}."));
+            var ex = new InvalidOperationException($"LoopStart Index {startIndex} is outside the source range 0..{count - 1}.");
+            _results[ctx.Start.Id] = new OperatorResult(EmptyOutputs, probeElapsed, ex);
+            SetStatus(ctx.Start.Id, OperatorStatus.Failed, ex);
             return;
         }
 
@@ -243,11 +269,9 @@ public class FlowEx : IFlowEx
         for (int i = 0; i < n; i++)
         {
             int actualIndex = mode == LoopMode.Discrete ? startIndex : i;
-            seed[$"{ctx.Start.Id}#{i}"] = new Dictionary<string, object?>
-            {
-                ["Index"] = actualIndex,
-                ["Count"] = count,
-            };
+            seed[$"{ctx.Start.Id}#{i}"] = new OperatorResult(
+                new Dictionary<string, object?> { ["Index"] = actualIndex, ["Count"] = count },
+                TimeSpan.Zero, null);
         }
 
         var subFlow = new FlowEx(bodyFlowDef, seed);
@@ -285,19 +309,27 @@ public class FlowEx : IFlowEx
             if (subFlow._results.TryGetValue($"{ctx.End.Id}#{i}", out var endResult))
             {
                 for (int p = 0; p < 4; p++)
-                    accumulators[p][actualIndex] = endResult!.GetValueOrDefault($"Out{p + 1}");
+                    accumulators[p][actualIndex] = endResult!.Outputs.GetValueOrDefault($"Out{p + 1}");
             }
         }
-        _results[ctx.End.Id] = new Dictionary<string, object?>
-        {
-            ["Out1"] = accumulators[0],
-            ["Out2"] = accumulators[1],
-            ["Out3"] = accumulators[2],
-            ["Out4"] = accumulators[3],
-        };
+        // Preserve the last iteration's measured Duration/Exception (harvested above) on the
+        // accumulated Out1-Out4 result, rather than losing them when overwriting Outputs here.
+        _results.TryGetValue(ctx.End.Id, out var lastEndResult);
+        _results[ctx.End.Id] = new OperatorResult(
+            new Dictionary<string, object?>
+            {
+                ["Out1"] = accumulators[0],
+                ["Out2"] = accumulators[1],
+                ["Out3"] = accumulators[2],
+                ["Out4"] = accumulators[3],
+            },
+            lastEndResult?.Duration ?? TimeSpan.Zero,
+            lastEndResult?.Exception);
 
         int representativeIndex = mode == LoopMode.Discrete ? startIndex : count - 1;
-        _results[ctx.Start.Id] = new Dictionary<string, object?> { ["Index"] = representativeIndex, ["Count"] = count };
+        _results[ctx.Start.Id] = new OperatorResult(
+            new Dictionary<string, object?> { ["Index"] = representativeIndex, ["Count"] = count },
+            probeElapsed, null);
 
         // Propagate per-body-op statuses from the sub-flow.
         static OperatorStatus WorstStatus(string origId, int iterations, FlowEx sub)
@@ -338,9 +370,17 @@ public class FlowEx : IFlowEx
         bool hasMore = failedIndices.Count > 3;
         var failMsg = $"Inner loop operator(s) failed at: {string.Join(", ", failedIndices.Take(3))}{(hasMore ? " ..." : ".")}";
 
-        SetStatus(ctx.Start.Id,
-            anyFailed ? OperatorStatus.Failed : OperatorStatus.Success,
-            anyFailed ? new InvalidOperationException(failMsg) : null);
+        if (anyFailed)
+        {
+            var loopFailure = new InvalidOperationException(failMsg);
+            if (_results.TryGetValue(ctx.Start.Id, out var startResult))
+                _results[ctx.Start.Id] = new OperatorResult(startResult.Outputs, startResult.Duration, loopFailure);
+            SetStatus(ctx.Start.Id, OperatorStatus.Failed, loopFailure);
+        }
+        else
+        {
+            SetStatus(ctx.Start.Id, OperatorStatus.Success, null);
+        }
     }
 
     private static FlowDef BuildBodyFlowDef(LoopContext ctx, int n, LoopMode mode)
@@ -505,8 +545,6 @@ public class FlowEx : IFlowEx
     private void SetStatus(string id, OperatorStatus status, Exception? ex)
     {
         _statuses[id] = status;
-        if (ex is not null) _exceptions[id] = ex;
-        else _exceptions.TryRemove(id, out _);
         StatusChanged?.Invoke(id, status, ex);
     }
 
@@ -517,9 +555,9 @@ public class FlowEx : IFlowEx
         {
             if (param.Source is { } source)
             {
-                if (!_results.TryGetValue(source.OperatorId, out var raw))
+                if (!_results.TryGetValue(source.OperatorId, out var raw) || raw.Exception is not null)
                     throw new InvalidOperationException($"Operator '{source.OperatorId}' did not produce a result — it may have failed.");
-                resolved[param.Name] = raw!.GetValueOrDefault(source.Port);
+                resolved[param.Name] = raw.Outputs.GetValueOrDefault(source.Port);
             }
             else
             {
