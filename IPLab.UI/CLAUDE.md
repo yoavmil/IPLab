@@ -19,7 +19,7 @@ See the root [CLAUDE.md](../CLAUDE.md) for project-level context.
 
 - Both `TabControl` elements use `TabStripPlacement="Bottom"`.
 - The pipeline editor Graph tab hosts the `NodifyEditor`.
-- The Inspector right panel contains the Image Preview overlay system and a Data tab. Leave the Data tab unchanged for new result visualizations unless the user explicitly requests it.
+- The Inspector right panel contains the Image Preview overlay system and a Data tab. Operator-specific result visualizations (e.g. a new detection type's overlay shape) belong in the Image Preview overlay system. General, cross-cutting Data tab enhancements that apply uniformly across operators (e.g. surfacing per-operator execution time) are normal Data-tab work — see `DataNodeBuilder` below.
 
 ## Ribbon / Toolbar (planned)
 
@@ -95,7 +95,7 @@ Anchor tracking flow: `Connector` (UI) computes screen position → writes to `C
 
 The inspector uses `RControls.ImageViewer` (wrapping `RControls.ImageCanvas`) to draw overlays on top of the displayed image. Coordinate system: image pixels, (column=X, row=Y).
 
-**Rule: new operator-specific result visualizations belong in the Image Preview overlay system only. Leave the Inspector Data tab unchanged unless the user explicitly requests Data-tab work.**
+**Rule: new operator-specific result visualizations belong in the Image Preview overlay system only.** General, cross-cutting Data tab enhancements that apply uniformly across operators (not tied to one detection type) are normal Data-tab work and don't need an explicit request.
 
 **Data flow:**
 1. `InspectorState` — sealed record carrying the current operator's results + overlay data. Because it is a record, `==` does structural comparison: all fields are reference types (arrays, `BitmapSource`) so equality is reference equality per field, except `RoiDef` which is a value record.

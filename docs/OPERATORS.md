@@ -342,6 +342,9 @@ Supports [ROI](#roi). When an ROI is set, detection runs only within that region
 | `MaxThreshold`       | Max Threshold         | Double | No          | Upper bound of the internal threshold sweep                       |
 | `ThresholdStep`      | Threshold Step        | Double | No          | Step size between threshold levels (default 10)                   |
 | `MinRepeatability`   | Min Repeatability     | Int    | No          | How many threshold levels a blob must appear in to be kept (default 2) |
+| `Parallel`           | Parallel Threshold Sweep | Bool | No       | Run the per-threshold-level pass (`MinThreshold`..`MaxThreshold` in `ThresholdStep` steps) across threads instead of sequentially (default false). |
+
+Detection runs a custom internal port of OpenCV's `SimpleBlobDetector` algorithm (not the native detector) so the threshold sweep can optionally run in parallel; it reproduces the native detector's output exactly.
 
 | Output Port | Type       |
 |-------------|------------|

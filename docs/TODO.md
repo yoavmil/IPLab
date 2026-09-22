@@ -21,7 +21,11 @@
 
 - **FPS counter in status bar during continuous run** — while `IsRunningContinuous` is active, replace or augment the status bar text at the bottom right with a live FPS readout (e.g. "12 fps"). Measure wall-clock time between consecutive `UpdateSelectedImage` calls and display a rolling average. Hide the counter when continuous run stops.
 
-- **Per-operator execution timing** — record how long each operator's `Execute` call takes (wall-clock, excluding queue wait). Display the duration in the bottom-right corner of the operator node (e.g. "14 ms") so the user can spot bottlenecks at a glance. Also surface the timing in the Data tab of the inspector when that operator is selected. Store timings inside `FlowEx` alongside `IntermediateResults`; reset on `ClearResults`.
+- **Per-operator execution timing** — record how long each operator's `Execute` call takes (wall-clock, excluding queue wait) and surface it two ways:
+  - **Node label** — display the duration in the bottom-right corner of the operator node (e.g. "14 ms") so the user can spot bottlenecks at a glance.
+  - **Data tab output** — expose execution time as an output on *every* operator, shown above (before) any of the operator's own declared outputs in the Data tab tree. This is a uniform, cross-cutting addition (not operator-specific), so it applies to all operators without each `IOperatorType` implementation declaring it itself. Likely mechanism: `FlowEx.RunOperatorAsync` times the `Execute` call and injects a synthetic entry (e.g. `"ExecutionTime"` → `TimeSpan`/ms) into the result dictionary it stores in `IntermediateResults`, ordered first — `DataNodeBuilder` already builds its tree from the actual runtime result dictionary (not strictly `OutputPorts`), so this shouldn't require touching every operator's schema. Confirm this mechanism when implementing.
+  - Reset on `ClearResults`; also thread through loop-body iteration harvesting in `RunLoopBodyAsync` (mirror the existing per-iteration result/status harvest pattern).
+  - Not started — design only, captured here per user request pending implementation.
 
 - **Application settings dialog** — a modal settings window (accessible from a toolbar button or Tools menu) that stores preferences in a small JSON file next to the executable (or in `%AppData%\IPLab\settings.json`). Initial settings to expose:
   - **Inspector overlay colors** — one color-picker per overlay type: ROI rectangle, stripe region, circles/blobs, contours, line segments. Defaults match the current hard-coded colors in `InspectorControl`. Changes take effect immediately (live preview while the picker is open). Colors are passed into `InspectorControl.RedrawAnnotations` instead of being hard-coded there. call it legend.
@@ -112,25 +116,6 @@
   for ROI-supporting detection operators.
 
 - **TemplateMatch: investigate why tests require `minScore: 0.999`** — several tests in `TemplateMatchOperatorTests` (e.g. `Execute_FindsMultipleMatchesAndReturnsMatrixAndRectangles`, `Execute_FindsMatchesAtDifferentScales`) pass `minScore: 0.999` to avoid false positives. A synthetic pattern placed on a flat black background should score ≈1.0 at the true location; the fact that a lower threshold like 0.95 lets spurious matches through suggests either the score normalisation is off (e.g. NaN or near-zero-energy regions being scored) or NMS is not suppressing overlap correctly. Investigate and fix so tests can use a realistic production threshold (0.7–0.9) without false positives.
-
-- **`DetectSimpleBlobsOperator`: planned changes**
-
-  - **Custom parallel `SimpleBlobDetector` replacement** — OpenCV's
-    `SimpleBlobDetector` (see
-    [blobdetector.cpp](https://github.com/opencv/opencv/blob/4.x/modules/features2d/src/blobdetector.cpp))
-    runs strictly sequentially over threshold levels from `MinThreshold` to `MaxThreshold` in steps of
-    `ThresholdStep`: at each level it thresholds the image, runs `findContours`, computes moments, and
-    filters candidate blobs by area/circularity/convexity/inertia/color, producing a list of centers for
-    that level. Only after every level is processed does it merge centers across adjacent levels that fall
-    within `MinDistBetweenBlobs`, keeping only groups that satisfy `MinRepeatability`. The per-level work is
-    embarrassingly parallel — each level's threshold/contour/moment/filter pass is fully independent of the
-    others — so reimplement the detector internally (mirroring the OpenCV algorithm's filters and
-    center-merge/repeatability logic exactly) but run the per-threshold-level loop in parallel (e.g.
-    `Parallel.For` over levels, each producing its own list of centers), then perform the existing
-    sequential merge step over the aggregated per-level results. Must reproduce upstream behavior
-    bit-for-bit on existing test images (compare `KeyPoint[]` output against the current
-    `SimpleBlobDetector.Create` path before swapping it in) and keep the existing ROI
-    extraction/back-projection wrapping in `DetectSimpleBlobsOperator` unchanged.
 
 - **Replace `GaussianBlur` with `NoiseFilter` operator** — retire `GaussianBlurOperator` and replace it with a `NoiseFilterOperator` that exposes a `Method` enum (`Gaussian` / `Median`). Gaussian keeps its existing `KernelSize` and `Sigma` parameters (shown always / shown when Method=Gaussian respectively); Median only needs `KernelSize`. Both support ROI via `ApplyImageFilter`. Existing `.ipl` files that reference type `GaussianBlur` will need migration (sed rename + add `Method=Gaussian`).
 

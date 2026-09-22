@@ -1,10 +1,11 @@
-﻿using IPLab.Core.Interfaces;
+﻿using IPLab.Core.Algorithms;
+using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
 using OpenCvSharp;
 
 namespace IPLab.Core.Operators;
 
-/// <summary>Detects blobs using OpenCV's SimpleBlobDetector and outputs their key-points back-projected to original-image coordinates, with optional ROI support.</summary>
+/// <summary>Detects blobs using a custom C# port of OpenCV's SimpleBlobDetector algorithm and outputs their key-points back-projected to original-image coordinates, with optional ROI support.</summary>
 /// <seealso href="https://docs.opencv.org/4.x/d0/d7a/classcv_1_1SimpleBlobDetector.html">OpenCV: SimpleBlobDetector</seealso>
 /// <seealso href="https://github.com/yoavmil/IPLab/blob/master/docs/OPERATORS.md#detectsimpleblobs">Operator reference</seealso>
 public class DetectSimpleBlobsOperator : IOperatorType
@@ -29,6 +30,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
         new() { Name = "MaxThreshold",       Label = "Max Threshold",         Type = ParameterType.Double, DefaultValue = 200.0 },
         new() { Name = "ThresholdStep",      Label = "Threshold Step",        Type = ParameterType.Double, DefaultValue = 10.0  },
         new() { Name = "MinRepeatability",   Label = "Min Repeatability",     Type = ParameterType.Int,DefaultValue = 2     },
+        new() { Name = "Parallel",           Label = "Parallel Threshold Sweep", Type = ParameterType.Bool, DefaultValue = false },
         ..RoiParameters.Schema,
     ];
     /// <inheritdoc/>
@@ -49,6 +51,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
         var maxThreshold        = (float)Convert.ToDouble(parameters["MaxThreshold"]);
         var thresholdStep       = (float)Convert.ToDouble(parameters.GetValueOrDefault("ThresholdStep") ?? 10.0);
         var minRepeatability    = (uint)Convert.ToInt32(parameters.GetValueOrDefault("MinRepeatability") ?? 2);
+        var parallel            = parameters.GetValueOrDefault("Parallel") is true;
 
         var p = new SimpleBlobDetector.Params
         {
@@ -85,8 +88,7 @@ public class DetectSimpleBlobsOperator : IOperatorType
         using var crop = roiRect.HasValue ? new Mat(effectiveImg, rect) : null;
         var       src  = crop ?? effectiveImg;
 
-        using var detector = SimpleBlobDetector.Create(p);
-        var blobs = detector.Detect(src);
+        var blobs = SimpleBlobDetectorAlgorithm.Detect(src, p, parallel);
 
         if (transform is { } t)
             blobs = [.. blobs.Select(k => RoiParameters.BackProject(k, t))];
