@@ -79,7 +79,7 @@
 
 - **Flow display settings** — each flow carries display metadata: `DisplayImageOperatorId` (which operator's output image to render on the project card) and `AnnotationOperatorIds[]` (which operators' detection results to overlay on that image as annotations). These settings are edited from within the Flow view — e.g. right-clicking an operator node offers "Set as display image" / "Toggle annotation". The project card re-renders whenever the flow is re-run.
 
-- **Operator demo project** — a built-in `.iplproj` file (committed under `scripts/OperatorDemo/`) that ships with the repo and contains one flow per operator, each demonstrating its typical use with a small bundled sample image. Serves as both a test-drive for new users and a regression check when operators change. Each flow should be minimal — just enough operators to produce a visible, meaningful result (e.g. LoadImage → GaussianBlur for the blur demo, LoadImage → ConvertToGrayscale → Threshold → DetectCircles for the circle demo). The project opens via File → Open and is listed in a "Recent / Featured" section of the Project view. Bundled sample images live under `scripts/OperatorDemo/images/`.
+- **Operator demo project** — a built-in `.iplproj` file (committed under `scripts/OperatorDemo/`) that ships with the repo and contains one flow per operator, each demonstrating its typical use with a small bundled sample image. Serves as both a test-drive for new users and a regression check when operators change. Each flow should be minimal — just enough operators to produce a visible, meaningful result (e.g. LoadImage → NoiseFilter for the blur demo, LoadImage → ConvertToGrayscale → Threshold → DetectCircles for the circle demo). The project opens via File → Open and is listed in a "Recent / Featured" section of the Project view. Bundled sample images live under `scripts/OperatorDemo/images/`.
 
 ## IPLab.Core
 
@@ -117,7 +117,6 @@
 
 - **TemplateMatch: investigate why tests require `minScore: 0.999`** — several tests in `TemplateMatchOperatorTests` (e.g. `Execute_FindsMultipleMatchesAndReturnsMatrixAndRectangles`, `Execute_FindsMatchesAtDifferentScales`) pass `minScore: 0.999` to avoid false positives. A synthetic pattern placed on a flat black background should score ≈1.0 at the true location; the fact that a lower threshold like 0.95 lets spurious matches through suggests either the score normalisation is off (e.g. NaN or near-zero-energy regions being scored) or NMS is not suppressing overlap correctly. Investigate and fix so tests can use a realistic production threshold (0.7–0.9) without false positives.
 
-- **Replace `GaussianBlur` with `NoiseFilter` operator** — retire `GaussianBlurOperator` and replace it with a `NoiseFilterOperator` that exposes a `Method` enum (`Gaussian` / `Median`). Gaussian keeps its existing `KernelSize` and `Sigma` parameters (shown always / shown when Method=Gaussian respectively); Median only needs `KernelSize`. Both support ROI via `ApplyImageFilter`. Existing `.ipl` files that reference type `GaussianBlur` will need migration (sed rename + add `Method=Gaussian`).
 
 ## IPLab.Core (Architecture)
 

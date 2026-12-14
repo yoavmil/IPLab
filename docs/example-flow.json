@@ -14,11 +14,12 @@
       {
         "id": "O2",
         "displayName": "Smooth",
-        "typeName": "GaussianBlur",
+        "typeName": "NoiseFilter",
         "parameters": [
-          { "name": "Image",  "source": { "operatorId": "O1", "port": "Image" } },
-          { "name": "Kernel", "value": { "Width": 5, "Height": 5 } },
-          { "name": "SigmaX", "value": 0 }
+          { "name": "Image",      "source": { "operatorId": "O1", "port": "Image" } },
+          { "name": "Method",     "value": "Gaussian" },
+          { "name": "KernelSize", "value": 5 },
+          { "name": "Sigma",      "value": 0 }
         ],
         "dependencies": [
           { "dependencyId": "D1", "operatorId": "O1" }

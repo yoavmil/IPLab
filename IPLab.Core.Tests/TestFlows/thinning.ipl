@@ -208,8 +208,8 @@
     },
     {
       "id": "O6",
-      "displayName": "GaussianBlur",
-      "type": "GaussianBlur",
+      "displayName": "NoiseFilter",
+      "type": "NoiseFilter",
       "parameters": [
         {
           "name": "Image",
@@ -217,6 +217,10 @@
             "operatorId": "O2",
             "port": "Image"
           }
+        },
+        {
+          "name": "Method",
+          "value": "Gaussian"
         },
         {
           "name": "KernelSize",

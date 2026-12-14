@@ -37,7 +37,17 @@ See [docs/TODO.md](docs/TODO.md) for the backlog of planned work and known gaps.
 See [IPLab.Core/CLAUDE.md](IPLab.Core/CLAUDE.md) for operator implementation rules and OpenCV coding patterns.
 See [IPLab.UI/CLAUDE.md](IPLab.UI/CLAUDE.md) for UI-specific rules and Nodify implementation notes.
 
+**Rule: before starting any task, check [docs/TODO.md](docs/TODO.md) for an entry that covers or overlaps it.** If one exists, tell the user and follow the design it describes (or discuss the differences). When the task is done, delete that entry.
+
+## Documentation
+
+**Rule: prefer images to long text in the docs.** One informative image (a chart, an annotated crop, a before/after) with a one-line caption replaces paragraphs of explanation. Keep the prose short and let the image carry the explanation.
+
+**Rule: for every code change that adds or changes documentation, ask the user which image to use before writing that section.** Propose concrete candidates (what it would show and from which data), and generate the chosen one. Store doc images under `docs/images/`, named `<operator-or-topic>-<what>.png` (e.g. `findstripeedges-kernels.png`), and link them with relative paths.
+
 ## Design Decisions
+
+**Backward compatibility:** IPLab has no users yet, so backward compatibility is not a goal for now. Change APIs, parameters, defaults, JSON schemas and behaviour freely when that gives a better design; no shims, deprecated aliases or migration code. The docs describe only the current behaviour: no "previously…", "existing flows keep…" or migration notes.
 
 **Flow layout:** Free node graph (not a step list), supporting multiple paths and parallel execution.
 

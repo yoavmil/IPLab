@@ -17,7 +17,7 @@
 ## Filters
 - [Threshold](#threshold) — apply binary threshold to a single-channel image (fixed, Otsu, Triangle, or Adaptive)
 - [HistogramEqualization](#histogramequalization) — equalize pixel intensity distribution (EqualizeHist or CLAHE)
-- [GaussianBlur](#gaussianblur) — smooth an image with a Gaussian kernel
+- [NoiseFilter](#noisefilter) — smooth an image with a Gaussian or median filter
 - [Morphology](#morphology) — morphological operations (erode, dilate, open, close, gradient, top-hat, black-hat)
 - [Thinning](#thinning) — skeletonize a binary image via iterative thinning (Zhang-Suen or Guo-Hall)
 - [Bitwise](#bitwise) — pixel-wise AND, OR, or XOR of two images
@@ -171,17 +171,21 @@ Redistributes pixel intensity values to improve contrast before thresholding. Op
 
 ---
 
-## GaussianBlur
+## NoiseFilter
 
-Smooths an image using a Gaussian kernel (`Cv2.GaussianBlur`). Works on any channel count. Use before thresholding to reduce noise and suppress spurious regions that cause extra skeleton branches during thinning.
+Smooths an image with a Gaussian (`Cv2.GaussianBlur`) or median (`Cv2.MedianBlur`) filter. Gaussian works on any image; Median removes salt-and-pepper noise and thin scratches while keeping step edges sharp, so it is the usual pre-filter before [FindStripeEdges](#findstripeedges) with the Gaussian kernel.
+
+![Gaussian and Median NoiseFilter on one image, each in its own ROI](images/noisefilter-gaussian-vs-median.png)
+Salt-and-pepper noise, kernel 5: Gaussian smears the specks, Median removes them. Pixels outside each ROI are unchanged.
 
 Supports [ROI](#roi).
 
 | Key          | Label       | Type   | Connectable | Description                                                                                     |
 |--------------|-------------|--------|-------------|-------------------------------------------------------------------------------------------------|
-| `Image`      | Image       | Object | Yes         | Input Mat (any channel count)                                                                   |
-| `KernelSize` | Kernel Size | Int    | No          | Side length of the Gaussian kernel in pixels (default 5, always rounded up to nearest odd)      |
-| `Sigma`      | Sigma       | Double | No          | Standard deviation in X and Y (default 0 — auto-computed from kernel size)                      |
+| `Image`      | Image       | Object | Yes         | Input Mat. Median on 16-bit or float images supports only `KernelSize` 3 and 5                  |
+| `Method`     | Method      | Enum   | No          | `Gaussian` (default) or `Median`                                                                |
+| `KernelSize` | Kernel Size | Int    | No          | Side length of the square kernel (default 5; min 1 for Gaussian, 3 for Median; rounded up to odd) |
+| `Sigma`      | Sigma       | Double | No          | Gaussian only: standard deviation (default 0 — computed from `KernelSize`)                      |
 
 | Output Port | Type |
 |-------------|------|
@@ -404,7 +408,7 @@ Finds the N most prominent sub-pixel edges along a rotated stripe ROI by samplin
 
 ![Weights of the Box and Gaussian derivative kernels at FilterSize 60](images/findstripeedges-kernels.png)
 
-Same edge on a real image (`FilterSize` 60, after `MedianBlur` 5): Box is pulled up to 2.9 px off; Gaussian stays within 0.15 px.
+Same edge on a real image (`FilterSize` 60, after a 5 px median `NoiseFilter`): Box is pulled up to 2.9 px off; Gaussian stays within 0.15 px.
 
 ![A trench image and a pixel-level zoom of one bright line, with the Box and Gaussian edge positions and a reference position](images/findstripeedges-trench-zoom.png)
 
@@ -706,7 +710,7 @@ Operators that support ROI expose five extra connectable Double parameters with 
 
 When `RoiW` and `RoiH` are both 0 (the default) the operator runs on the full image. `RoiAngle` is only meaningful for rotated-ROI operators (FindStripeEdges, DetectLinearEdge).
 
-**Image-output operators** (Morphology, Threshold, InvertImage): the effect is confined to the ROI rectangle; pixels outside it are copied unchanged from the input.
+**Image-output operators** (Morphology, Threshold, InvertImage, NoiseFilter): the effect is confined to the ROI rectangle; pixels outside it are copied unchanged from the input.
 
 **Detection operators** (DetectCircles, ConnectedComponents, FindContours, DetectSimpleBlobs): detection runs only within the ROI region, and all returned coordinates are expressed in full-image space.
 

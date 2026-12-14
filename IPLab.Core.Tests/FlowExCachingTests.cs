@@ -79,7 +79,7 @@ public class FlowExCachingTests
                 {
                     Id           = "O2",
                     DisplayName  = "Blur",
-                    Type         = new GaussianBlurOperator(),
+                    Type         = new NoiseFilterOperator(),
                     Parameters   =
                     [
                         new ParameterValue { Name = "Image", Source = new SourceRef("O1", "Image") },
@@ -103,7 +103,7 @@ public class FlowExCachingTests
             var o2After2 = ex.IntermediateResults["O2"];
 
             Assert.True(ReferenceEquals(o1After1, o1After2), "O1 (LoadImage) should be cached — its params did not change.");
-            Assert.False(ReferenceEquals(o2After1, o2After2), "O2 (GaussianBlur) should re-run — its KernelSize changed.");
+            Assert.False(ReferenceEquals(o2After1, o2After2), "O2 (NoiseFilter) should re-run — its KernelSize changed.");
         }
         finally
         {

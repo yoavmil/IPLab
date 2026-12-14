@@ -168,9 +168,9 @@ classDiagram
 `IOperatorType` is the template. `IOperator` is the instance. The same type can appear multiple times in a flow with different IDs, names, and parameter values:
 
 ```
-MedianBlurType
-  ├── O21  "LeftEdgeBlur"   KernelSize=5
-  └── O34  "RightEdgeBlur"  KernelSize=9
+NoiseFilterType
+  ├── O21  "LeftEdgeBlur"   Method=Median  KernelSize=5
+  └── O34  "RightEdgeBlur"  Method=Median  KernelSize=9
 ```
 
 ## Parameters: Values vs. Wired Sources
