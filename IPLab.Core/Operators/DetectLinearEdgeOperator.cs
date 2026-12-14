@@ -30,6 +30,7 @@ public class DetectLinearEdgeOperator : IOperatorType
         new() { Name = "StripeCount",    Label = "Stripe Count",    Type = ParameterType.Int,    DefaultValue = 5,              Min = 2.0 },
         new() { Name = "StripeWidth",    Label = "Stripe Width",    Type = ParameterType.Int,    DefaultValue = 10,             Min = 1.0 },
         new() { Name = "FilterSize",     Label = "Filter Size",     Type = ParameterType.Int,    DefaultValue = 5,              Min = 2.0 },
+        new() { Name = "Kernel",         Label = "Kernel",          Type = ParameterType.Enum,   DefaultValue = "Box",          Options = ["Box", "Gaussian"] },
         new() { Name = "Threshold",      Label = "Threshold",       Type = ParameterType.Enum,   DefaultValue = "Manual",       Options = ["Manual", "Auto"] },
         new() { Name = "ThresholdValue", Label = "Threshold Value", Type = ParameterType.Double, DefaultValue = 10.0,           Min = 0.0,
                 ShowWhenParam = "Threshold", ShowWhenValues = ["Manual"] },
@@ -54,6 +55,7 @@ public class DetectLinearEdgeOperator : IOperatorType
         int stripeCount = Math.Max(2, Convert.ToInt32(parameters.GetValueOrDefault("StripeCount")    ?? 5));
         int stripeWidth = Math.Max(1, Convert.ToInt32(parameters.GetValueOrDefault("StripeWidth")    ?? 10));
         int filterSize  = Math.Max(2, Convert.ToInt32(parameters.GetValueOrDefault("FilterSize")     ?? 5));
+        var kernel      = (string?)parameters.GetValueOrDefault("Kernel")                            ?? "Box";
         var threshMode  = (string?)parameters.GetValueOrDefault("Threshold")                         ?? "Manual";
         var threshVal   = Convert.ToDouble(parameters.GetValueOrDefault("ThresholdValue")            ?? 10.0);
         var polarity    = (string?)parameters.GetValueOrDefault("Polarity")                          ?? "DarkToBright";
@@ -99,7 +101,7 @@ public class DetectLinearEdgeOperator : IOperatorType
 
             var edges = FindStripeEdgesOperator.FindEdges(
                 image, stripeRoi, filterSize, threshMode, threshVal, polarity,
-                maxEdges: 1, edgeSelect: edgeSelect);
+                maxEdges: 1, edgeSelect: edgeSelect, kernel: kernel);
 
             if (edges.Count > 0)
             {

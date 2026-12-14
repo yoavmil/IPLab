@@ -29,6 +29,7 @@ public class FindStripeEdgesOperator : IOperatorType
         new() { Name = "Image",          Label = "Image",           ConnectableType = typeof(Mat) },
         ..RoiParameters.Schema,
         new() { Name = "FilterSize",     Label = "Filter Size",     Type = ParameterType.Int,    DefaultValue = 5, Min = 2.0 },
+        new() { Name = "Kernel",         Label = "Kernel",          Type = ParameterType.Enum,   DefaultValue = "Box", Options = ["Box", "Gaussian"] },
         new() { Name = "Threshold",      Label = "Threshold",       Type = ParameterType.Enum,   DefaultValue = "Manual", Options = ["Manual", "Auto"] },
         new() { Name = "ThresholdValue", Label = "Threshold Value", Type = ParameterType.Double, DefaultValue = 10.0, Min = 0.0,
                 ShowWhenParam = "Threshold", ShowWhenValues = ["Manual"] },
@@ -51,6 +52,7 @@ public class FindStripeEdgesOperator : IOperatorType
     {
         var image      = (Mat)parameters["Image"]!;
         var filterSize = Convert.ToInt32(parameters.GetValueOrDefault("FilterSize")      ?? 5);
+        var kernel     = (string?)parameters.GetValueOrDefault("Kernel")                 ?? "Box";
         var threshMode = (string?)parameters.GetValueOrDefault("Threshold")              ?? "Manual";
         var threshVal  = Convert.ToDouble(parameters.GetValueOrDefault("ThresholdValue") ?? 10.0);
         var polarity   = (string?)parameters.GetValueOrDefault("Polarity")               ?? "Both";
@@ -59,7 +61,7 @@ public class FindStripeEdgesOperator : IOperatorType
         var roi = RoiParameters.Extract(parameters);
         var edges = roi is null
             ? []
-            : FindEdges(image, roi, filterSize, threshMode, threshVal, polarity, maxEdges);
+            : FindEdges(image, roi, filterSize, threshMode, threshVal, polarity, maxEdges, kernel: kernel);
 
         var outputs = new Dictionary<string, object?>
         {
@@ -81,7 +83,8 @@ public class FindStripeEdgesOperator : IOperatorType
         double thresholdValue = 10.0,
         string polarity = "Both",
         int maxEdges = 1,
-        string edgeSelect = "Strongest")
+        string edgeSelect = "Strongest",
+        string kernel = "Box")
     {
         if (image.Channels() != 1)
             throw new InvalidOperationException("FindStripeEdges requires a single-channel (grayscale) image.");
@@ -111,14 +114,16 @@ public class FindStripeEdgesOperator : IOperatorType
 
         using (profile)
         {
-            using var kmat = new Mat(1, filterSize, MatType.CV_64F);
-            var kidx = kmat.GetGenericIndexer<double>();
-            for (int j = 0; j < half; j++) kidx[0, j] = -1.0 / half;
-            for (int j = half; j < filterSize; j++) kidx[0, j] = 1.0 / half;
-
-            using var gradMat = new Mat();
-            Cv2.Filter2D(profile, gradMat, MatType.CV_64F, kmat,
-                         anchor: new Point(half, 0), borderType: BorderTypes.Constant);
+            // gradMat[i] is the derivative response at profile position i − 0.5 for both kernels.
+            // Peaks are searched for i in [searchLo, searchHi): each candidate needs both parabola
+            // neighbours to be real responses. The box kernel is only valid `half` samples in from the
+            // ends; the Gaussian response is valid for every i ≥ 1 because its smoothing already
+            // handled the borders.
+            using var gradMat = kernel == "Gaussian"
+                ? GaussianGradient(profile, half)
+                : BoxGradient(profile, filterSize, half);
+            int searchLo = kernel == "Gaussian" ? 2 : half + 1;
+            int searchHi = kernel == "Gaussian" ? w - 1 : w - half - 1;
 
             using var responseMat = new Mat();
             switch (polarity)
@@ -148,7 +153,7 @@ public class FindStripeEdgesOperator : IOperatorType
                 thresholdValueToUse = thresholdValue;
 
             var peaks = new List<(double col, double strength, int gradIndex)>();
-            for (int i = half + 1; i < w - half - 1; i++)
+            for (int i = searchLo; i < searchHi; i++)
             {
                 if (!(response[i] > response[i - 1] && response[i] >= response[i + 1])) continue;
 
@@ -197,6 +202,57 @@ public class FindStripeEdgesOperator : IOperatorType
 
             return edges;
         }
+    }
+
+    // Box-difference derivative: mean of the `half` samples right of i − 0.5 minus the
+    // mean of the `half` samples left of it, with zero padding beyond the profile ends.
+    private static Mat BoxGradient(Mat profile, int filterSize, int half)
+    {
+        using var kmat = new Mat(1, filterSize, MatType.CV_64F);
+        var kidx = kmat.GetGenericIndexer<double>();
+        for (int j = 0; j < half; j++) kidx[0, j] = -1.0 / half;
+        for (int j = half; j < filterSize; j++) kidx[0, j] = 1.0 / half;
+
+        var gradMat = new Mat();
+        Cv2.Filter2D(profile, gradMat, MatType.CV_64F, kmat,
+                     anchor: new Point(half, 0), borderType: BorderTypes.Constant);
+        return gradMat;
+    }
+
+    // Gaussian-derivative caliper response: the profile is smoothed with a
+    // normalized Gaussian of σ = half / 3 truncated at ±half, using replicated profile ends (reflected ends
+    // would mirror an edge a few pixels from the border onto itself and cancel it). The response at
+    // position i − 0.5 is (s[i] − s[i−1]) / G0 with G0 = 1 / (σ√(2π)), so an ideal step of height A gives a
+    // peak of about A and the threshold is in gray levels. Entry 0 has no left sample and is set to 0.
+    private static Mat GaussianGradient(Mat profile, int half)
+    {
+        int w = profile.Cols;
+        double sigma = half / 3.0;
+
+        using var kmat = new Mat(1, 2 * half + 1, MatType.CV_64F);
+        var kidx = kmat.GetGenericIndexer<double>();
+        double sum = 0.0;
+        for (int j = -half; j <= half; j++)
+        {
+            double g = Math.Exp(-(j * j) / (2.0 * sigma * sigma));
+            kidx[0, j + half] = g;
+            sum += g;
+        }
+        for (int j = 0; j < kmat.Cols; j++) kidx[0, j] /= sum;
+
+        using var smooth = new Mat();
+        Cv2.Filter2D(profile, smooth, MatType.CV_64F, kmat,
+                     anchor: new Point(half, 0), borderType: BorderTypes.Replicate);
+        smooth.GetArray(out double[] s);
+
+        double g0 = 1.0 / (sigma * Math.Sqrt(2.0 * Math.PI));
+        var grad = new double[w];
+        for (int i = 1; i < w; i++)
+            grad[i] = (s[i] - s[i - 1]) / g0;
+
+        var gradMat = new Mat(1, w, MatType.CV_64F);
+        gradMat.SetArray(grad);
+        return gradMat;
     }
 
     private static bool TryBuildProfile(

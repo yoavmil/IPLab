@@ -398,7 +398,17 @@ Raw output commonly contains degenerate contours (zero area, self-intersecting r
 
 ## FindStripeEdges
 
-Finds the N most prominent sub-pixel edges along a rotated stripe ROI by sampling a 1D profile via bilinear interpolation, applying a box-difference derivative, and locating peaks with parabolic sub-pixel refinement.
+Finds the N most prominent sub-pixel edges along a rotated stripe ROI by sampling a 1D profile via bilinear interpolation, applying a derivative kernel (box-difference or Gaussian), and locating peaks with parabolic sub-pixel refinement.
+
+**Kernels.** `Box` (default) weighs every sample within ±`FilterSize/2` equally. `Gaussian` (σ = `FilterSize`/6) weighs the samples next to the edge, so neighbouring edges and image borders disturb it far less. For both, an ideal step of height A scores about A, so `ThresholdValue` is a contrast in gray levels.
+
+![Weights of the Box and Gaussian derivative kernels at FilterSize 60](images/findstripeedges-kernels.png)
+
+Same edge on a real image (`FilterSize` 60, after `MedianBlur` 5): Box is pulled up to 2.9 px off; Gaussian stays within 0.15 px.
+
+![A trench image and a pixel-level zoom of one bright line, with the Box and Gaussian edge positions and a reference position](images/findstripeedges-trench-zoom.png)
+
+Switching an existing flow to `Gaussian` moves its edges.
 
 Supports [ROI](#roi). All returned coordinates are in full-image space.
 
@@ -410,7 +420,8 @@ Supports [ROI](#roi). All returned coordinates are in full-image space.
 | `RoiW`           | ROI Width       | Double | Yes         | Length of the stripe along the search axis in pixels |
 | `RoiH`           | ROI Height      | Double | Yes         | Height of the stripe perpendicular to the axis; wider stripes average over more rows, reducing noise |
 | `RoiAngle`       | ROI Angle (°)   | Double | Yes         | Rotation of the search axis in degrees; 0 = horizontal left-to-right |
-| `FilterSize`     | Filter Size     | Int    | No          | Width of the box-difference derivative kernel (min 2, clamped to at most Length/2); larger = smoother profile, less noise sensitivity |
+| `FilterSize`     | Filter Size     | Int    | No          | Derivative kernel width (min 2, rounded down to even, clamped to at most Length/2); larger = smoother profile, less noise sensitivity. For `Gaussian`, σ = FilterSize / 6 |
+| `Kernel`         | Kernel          | Enum   | No          | `Box` (default) — box-difference derivative; `Gaussian` — Gaussian derivative, see above |
 | `Threshold`      | Threshold       | Enum   | No          | `Manual` (default) — use Threshold Value; `Auto` — Otsu on the gradient response distribution |
 | `ThresholdValue` | Threshold Value | Double | No          | Minimum gradient response to consider as an edge candidate; shown only when Threshold = Manual (default 10) |
 | `Polarity`       | Polarity        | Enum   | No          | `Both` (default) — any transition; `DarkToBright` — rising edges only; `BrightToDark` — falling edges only |
@@ -444,7 +455,8 @@ Supports [ROI](#roi).
 | `RoiAngle`       | ROI Angle (°)   | Double | Yes         | ROI rotation; 0 = edge runs vertically, scan direction is horizontal |
 | `StripeCount`    | Stripe Count    | Int    | No          | Number of stripes to split the ROI into; min 2 (default 5) |
 | `StripeWidth`    | Stripe Width    | Int    | No          | Height of each stripe in pixels (default 10) |
-| `FilterSize`     | Filter Size     | Int    | No          | Box-difference derivative kernel width; min 2 (default 5) |
+| `FilterSize`     | Filter Size     | Int    | No          | Derivative kernel width; min 2 (default 5) |
+| `Kernel`         | Kernel          | Enum   | No          | `Box` (default) or `Gaussian`; see [FindStripeEdges](#findstripeedges) |
 | `Threshold`      | Threshold       | Enum   | No          | `Manual` (default) or `Auto` (Otsu on the gradient distribution) |
 | `ThresholdValue` | Threshold Value | Double | No          | Minimum gradient response; shown when Threshold = Manual (default 10) |
 | `Polarity`       | Polarity        | Enum   | No          | `DarkToBright` (default) — rising edges only; `BrightToDark` — falling edges only |

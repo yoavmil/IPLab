@@ -15,6 +15,12 @@
 
 - **GitHub Actions: publish IPLab.Core to NuGet.org on git tag** — a workflow that triggers on `v*.*.*` tag pushes and publishes the package. Use NuGet.org Trusted Publishers (OIDC) to avoid storing an API key.
 
+## IPLab.Core
+
+- **Integer-pixel ROI sampling in `FindStripeEdges`** — every ROI is sampled with bilinear interpolation. On the foil image (`FilterSize` 8, ROI centre x 3413.991, width 298.18) the Gaussian kernel puts only ~22% of the reference caliper points within 0.05 px, and many BrightToDark points sit a steady 0.5–0.9 px left of the reference. The reference probably samples whole pixels for axis-aligned ROIs. Candidate: when `RoiAngle` is 0, snap the profile origin to whole pixels and read pixels directly.
+
+- **Robust line fit in `DetectLinearEdge`** — replace the least-squares fit and the drop-worst-outlier loop with a Huber (or similar) robust fit, if integer sampling alone does not close the foil gap.
+
 ## IPLab (UI project)
 
 - **Save inspector image to file** — add a "Save image…" button or right-click context menu item in the inspector image panel. Opens a `SaveFileDialog` filtered to JPEG and PNG. Saves the currently displayed `BitmapSource` (the operator's display-image output, without overlay shapes) to the chosen path. The default filename should include the operator display name and a timestamp.
