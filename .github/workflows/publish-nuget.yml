@@ -21,11 +21,11 @@ jobs:
       id-token: write   # lets NuGet/login request the GitHub OIDC token
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true     # test images are stored in Git LFS
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
             8.0.x
@@ -56,5 +56,12 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
+      # Push each file by full path: dotnet nuget push does not expand a "nupkg/*.nupkg" pattern on Windows.
       - name: Push
-        run: dotnet nuget push "nupkg/*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: |
+          $packages = Get-ChildItem nupkg -Filter *.nupkg
+          if (-not $packages) { throw "No .nupkg found in nupkg/" }
+          foreach ($p in $packages) {
+            dotnet nuget push $p.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
