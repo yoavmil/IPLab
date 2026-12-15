@@ -41,11 +41,30 @@ public class UndistortOperator : IOperatorType, ICacheInvalidationProvider
         new() { Name = "Image", DataType = typeof(Mat), IsDisplayImage = true },
     ];
 
+    // Remap tables for one calibration file version and image size. One operator instance serves concurrent
+    // Execute calls, so a call leases the tables under _gate and releases them after its Remap. Replacing the
+    // cached entry retires the old one; whoever drops a retired entry's last lease disposes it, so no call ever
+    // remaps with tables another call has disposed.
+    private sealed class WarpMaps(string path, long mtime, int width, int height, Mat map1, Mat map2)
+    {
+        public string Path   { get; } = path;
+        public long   Mtime  { get; } = mtime;
+        public int    Width  { get; } = width;
+        public int    Height { get; } = height;
+        public Mat    Map1   { get; } = map1;
+        public Mat    Map2   { get; } = map2;
+        public int    Leases;
+        public bool   Retired;
+
+        public void Dispose()
+        {
+            Map1.Dispose();
+            Map2.Dispose();
+        }
+    }
+
     private readonly object _gate = new();
-    private string? _cachedPath;
-    private long    _cachedMtime;
-    private int     _cachedW, _cachedH;
-    private Mat?    _map1, _map2;
+    private WarpMaps? _maps;
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, object?> Execute(IReadOnlyDictionary<string, object?> parameters)
@@ -57,22 +76,42 @@ public class UndistortOperator : IOperatorType, ICacheInvalidationProvider
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             throw new ArgumentException($"Undistort requires an existing calibration file. Path: '{path}'.");
 
-        long mtime       = File.GetLastWriteTimeUtc(path).Ticks;
-        var (map1, map2) = GetMaps(path!, mtime, image.Width, image.Height);
-
-        var dst = new Mat();
-        Cv2.Remap(image, dst, map1, map2, InterpolationFlags.Linear, BorderTypes.Constant);
-        return new Dictionary<string, object?> { ["Image"] = dst };
+        long mtime = File.GetLastWriteTimeUtc(path).Ticks;
+        var maps   = AcquireMaps(path!, mtime, image.Width, image.Height);
+        try
+        {
+            var dst = new Mat();
+            Cv2.Remap(image, dst, maps.Map1, maps.Map2, InterpolationFlags.Linear, BorderTypes.Constant);
+            return new Dictionary<string, object?> { ["Image"] = dst };
+        }
+        finally
+        {
+            ReleaseMaps(maps);
+        }
     }
 
-    private (Mat Map1, Mat Map2) GetMaps(string path, long mtime, int width, int height)
+    private void ReleaseMaps(WarpMaps maps)
     {
         lock (_gate)
         {
-            if (_map1 is not null && _map2 is not null &&
-                _cachedPath == path && _cachedMtime == mtime &&
-                _cachedW == width  && _cachedH == height)
-                return (_map1, _map2);
+            if (--maps.Leases == 0 && maps.Retired)
+                maps.Dispose();
+        }
+    }
+
+    // Returns the cached maps with one more lease, rebuilding them first when the calibration file, its
+    // last-write time or the image size differs from the cached entry.
+    private WarpMaps AcquireMaps(string path, long mtime, int width, int height)
+    {
+        lock (_gate)
+        {
+            if (_maps is not null &&
+                _maps.Path  == path  && _maps.Mtime  == mtime &&
+                _maps.Width == width && _maps.Height == height)
+            {
+                _maps.Leases++;
+                return _maps;
+            }
 
             var data = CalibrationHelpers.Load(path);
             if (data.ImageWidth > 0 && data.ImageHeight > 0 &&
@@ -151,13 +190,15 @@ public class UndistortOperator : IOperatorType, ICacheInvalidationProvider
                 idx2[oy, ox] = wu * wv * p00.Y + u * wv * p10.Y + wu * v * p01.Y + u * v * p11.Y;
             }
 
-            _map1?.Dispose();
-            _map2?.Dispose();
-            (_map1, _map2)       = (map1, map2);
-            _cachedPath          = path;
-            _cachedMtime         = mtime;
-            (_cachedW, _cachedH) = (width, height);
-            return (map1, map2);
+            var replaced = _maps;
+            _maps = new WarpMaps(path, mtime, width, height, map1, map2) { Leases = 1 };
+            if (replaced is not null)
+            {
+                replaced.Retired = true;
+                if (replaced.Leases == 0)
+                    replaced.Dispose();
+            }
+            return _maps;
         }
     }
 

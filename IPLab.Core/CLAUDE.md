@@ -35,7 +35,16 @@ See the root [CLAUDE.md](../CLAUDE.md) for project-level context.
 
 **Rule: when an operator back-projects crop coordinates to image space, always use `rect.Width` / `rect.Height` (the clamped dimensions returned by `RoiParameters.Clamp`) — never `roi.Width` / `roi.Height` (the original unclamped dimensions). This applies to both the centre-row/column passed to `BackProject` and to any perpendicular-extent (`perpHalf`) used to compute line endpoints. When the ROI is partially outside the image, `rect` is smaller than the full ROI; using `roi` dimensions causes the back-projected centre and the line endpoints to land outside the visible image area. Tests must cover ROI-at-edge cases (e.g. `cy=0`, `cy=imageHeight`, and for rotated stripes the equivalent axis).**
 
-**Rule: operators with file-backed parameters that affect execution must implement `ICacheInvalidationProvider` and include stable file metadata in their cache tokens. If decoded file content is also cached inside the operator, key it by full path plus modification time and length, and dispose replaced `Mat` instances. `TemplateMatchOperator` is the reference implementation.**
+**Rule: operators with file-backed parameters that affect execution must implement `ICacheInvalidationProvider` and include stable file metadata in their cache tokens. If decoded file content is also cached inside the operator, key it by full path plus modification time and length, and dispose replaced `Mat` instances once no running call still uses them. `TemplateMatchOperator` is the reference implementation.**
+
+### Concurrency
+
+**Rule: `Execute` must be safe to call concurrently on one shared instance with shared, read-only input Mats.** `OperatorRegistry` keeps one instance per operator type and `FlowEx` runs independent branches in parallel.
+
+- **Never pass an OpenCvSharp `MatExpr` to an OpenCV call** (`-mat`, `mat * k`, `a + b`, `a & b`, `Cv2.Abs(mat)`, `Mat.Zeros(...)`, `mat.T()`, `mat.Mul(...)`). Under concurrent load such a temporary intermittently yields an empty output `Mat`. Compute into a named `Mat` with `Cv2.Subtract`, `Cv2.Multiply`, `Cv2.Absdiff`, `Cv2.Transpose`, etc.
+- **Never modify an input `Mat`**; other branches read it at the same time.
+- **Instance caches:** guard them with a lock, and never dispose a cached `Mat` that another call may still be using. Hand out clones (`TemplateMatchOperator`) or leased entries disposed by their last user (`UndistortOperator`).
+- `ConcurrentExecuteTests` checks this from many threads under GC pressure. Add a case when an operator gets an instance cache or a hand-written processing pipeline.
 
 ## .NET Framework 4.8 compatibility
 
