@@ -2,6 +2,7 @@ using IPLab.Core.Models;
 using IPLab.Core.Operators;
 using IPLab.Core.Runtime;
 using IPLab.Core.Serialization;
+using IPLab.Core.Utilities;
 using OpenCvSharp;
 
 if (args.Length == 0)
@@ -162,7 +163,7 @@ await Parallel.ForEachAsync(
                     HersheyFonts.HersheySimplex, 1.0, Scalar.White, 2, LineTypes.AntiAlias);
 
         var debugPath = Path.Combine(resultsDir, Path.GetFileNameWithoutExtension(imagePath) + "_debug.jpg");
-        Cv2.ImWrite(debugPath, debug);
+        ImageHelper.WriteImage(debugPath, debug);
         results[i] = (Path.GetFileName(imagePath), lines.Count, waviness);
     }
 );

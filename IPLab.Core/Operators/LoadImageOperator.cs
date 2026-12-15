@@ -1,5 +1,6 @@
 ﻿using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
+using IPLab.Core.Utilities;
 using OpenCvSharp;
 
 namespace IPLab.Core.Operators;
@@ -73,7 +74,7 @@ public class LoadImageOperator : IOperatorType
         if (filePaths.Length == 0) return (null, null);
         var idx  = Math.Min(filePaths.Length - 1, Math.Max(0, activeIndex));
         var path = filePaths[idx];
-        return (Cv2.ImRead(path, ImreadModes.Color), path);
+        return (ImageHelper.ReadImage(path, ImreadModes.Color), path);
     }
 
     private static string DepthToString(int depth) => depth switch

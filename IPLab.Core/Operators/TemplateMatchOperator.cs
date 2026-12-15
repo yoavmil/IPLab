@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
+using IPLab.Core.Utilities;
 using OpenCvSharp;
 
 namespace IPLab.Core.Operators;
@@ -352,7 +353,7 @@ public class TemplateMatchOperator : IOperatorType, ICacheInvalidationProvider
             if (!_templateCache.TryGetValue(fullPath, out var cached) ||
                 cached.LastWriteTicks != info.LastWriteTimeUtc.Ticks || cached.Length != info.Length)
             {
-                using var png = Cv2.ImRead(fullPath, ImreadModes.Unchanged);
+                using var png = ImageHelper.ReadImage(fullPath, ImreadModes.Unchanged);
                 if (png.Empty() || png.Depth() != MatType.CV_8U || png.Channels() != 4)
                     throw new ArgumentException("Template PNG must be an 8-bit RGBA image with an alpha mask.");
 

@@ -1,3 +1,4 @@
+using IPLab.Core.Utilities;
 using IPLab.UI.Services;
 using Microsoft.Win32;
 using OpenCvSharp;
@@ -160,8 +161,7 @@ public partial class TemplateEditorWindow : System.Windows.Window
         {
             using var rgba = new Mat();
             Cv2.Merge(channels.ToArray(), rgba);
-            if (!Cv2.ImWrite(path, rgba))
-                throw new IOException($"OpenCV could not write '{path}'.");
+            ImageHelper.WriteImage(path, rgba);
         }
         catch (Exception ex)
         {
@@ -194,7 +194,7 @@ public partial class TemplateEditorWindow : System.Windows.Window
 
     private void LoadExistingTemplate(string path)
     {
-        using var png = Cv2.ImRead(path, ImreadModes.Unchanged);
+        using var png = ImageHelper.ReadImage(path, ImreadModes.Unchanged);
         if (png.Empty() || png.Type() != MatType.CV_8UC4)
             return;
 

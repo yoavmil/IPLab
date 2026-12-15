@@ -57,6 +57,8 @@ Loads a color image from disk. Supports a list of images; the active one is dete
 
 `Mode` (`"Files"` default, or `"Mat"`) lets code drive this operator from an already-loaded `Mat` instead of disk. Both `Mode` and `Mat` are hidden and not wireable — code-only, e.g. `loadImage.Parameters.Set(new ParameterValue { Name = "Mode", Value = "Mat" })` and likewise for `Mat` (the operator clones it, so the caller keeps ownership). `Mode = "Mat"` without a `Mat` value throws a clear error instead of failing silently — this can only arise from hand-editing a `.ipl` file, since a live `Mat` has no JSON form. Worked example: [`LoadImage_FromSavedFlow_SwitchedToMatModeByCode_NeverTouchesDisk`](../IPLab.Core.Tests/BasicFlowTests.cs).
 
+Files are read with `ImageHelper.ReadImage(path, mode)` (`IPLab.Core.Utilities`), which accepts any Unicode path. `Cv2.ImRead` cannot: on Windows it throws `Cannot marshal: Encountered unmappable character` for characters outside the system code page, such as Hebrew or Chinese on a Western-European Windows. Use `ReadImage` in place of `Cv2.ImRead` when loading the image you pass in `Mat` mode, and `ImageHelper.WriteImage` in place of `Cv2.ImWrite`. A missing file throws `FileNotFoundException`.
+
 | Key           | Label        | Type       | Connectable | Description                                                     |
 |---------------|--------------|------------|-------------|-------------------------------------------------------------------|
 | `FilePaths`   | File Paths   | StringList | No          | Ordered list of image file paths                                 |

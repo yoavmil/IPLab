@@ -1,5 +1,6 @@
 using IPLab.Core.Interfaces;
 using IPLab.Core.Models;
+using IPLab.Core.Utilities;
 using OpenCvSharp;
 
 namespace IPLab.Core.Operators;
@@ -29,7 +30,7 @@ public class SaveImageOperator : IOperatorType
     {
         var image    = (Mat)parameters["Image"]!;
         var filePath = (string)parameters["FilePath"]!;
-        Cv2.ImWrite(filePath, image);
+        ImageHelper.WriteImage(filePath, image);
         return new Dictionary<string, object?>();
     }
 }
