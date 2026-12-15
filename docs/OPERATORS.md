@@ -145,9 +145,10 @@ Applies a threshold to a single-channel image. Supports [ROI](#roi).
 | `BlockSize`      | Block Size      | Int    | No          | Neighborhood size for local threshold computation (default 11, must be odd ≥ 3). Used only when Method is `Adaptive`.                           |
 | `C`              | C               | Double | No          | Constant subtracted from the local mean (default 2). Positive values raise the bar; negative lower it. Used only when Method is `Adaptive`.      |
 
-| Output Port | Type |
-|-------------|------|
-| Image       | Mat  |
+| Output Port | Type   | Description |
+|-------------|--------|-------------|
+| Image       | Mat    | Thresholded image |
+| Threshold   | double | The threshold applied, as `Cv2.Threshold` returns it: computed by `Otsu`/`Triangle`, otherwise `Thresh`. `null` for `Adaptive`, which has no single threshold. |
 
 ---
 

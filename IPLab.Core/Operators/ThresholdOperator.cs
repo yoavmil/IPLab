@@ -36,7 +36,12 @@ public class ThresholdOperator : IOperatorType
         ..RoiParameters.Schema,
     ];
     /// <inheritdoc/>
-    public IReadOnlyList<OutputPortDescriptor> OutputPorts => [new() { Name = "Image", DataType = typeof(Mat), IsDisplayImage = true }, ..RoiParameters.OutputPorts];
+    public IReadOnlyList<OutputPortDescriptor> OutputPorts =>
+    [
+        new() { Name = "Image",     DataType = typeof(Mat), IsDisplayImage = true },
+        new() { Name = "Threshold", DataType = typeof(double) },
+        ..RoiParameters.OutputPorts,
+    ];
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, object?> Execute(IReadOnlyDictionary<string, object?> parameters)
@@ -46,6 +51,9 @@ public class ThresholdOperator : IOperatorType
         var type   = parameters.GetValueOrDefault("Type")   as string ?? "Binary";
 
         Mat result;
+        // The threshold Cv2.Threshold actually applied (computed by Otsu/Triangle, else Thresh as OpenCV uses it);
+        // null for Adaptive, which has no single threshold, and when the ROI leaves nothing to threshold.
+        double? appliedThreshold = null;
         if (method == "Adaptive")
         {
             var adaptiveMethod = parameters.GetValueOrDefault("AdaptiveMethod") as string ?? "MeanC";
@@ -82,10 +90,10 @@ public class ThresholdOperator : IOperatorType
             if (method == "Triangle") threshType |= ThresholdTypes.Triangle;
 
             result = RoiParameters.ApplyImageFilter(image, parameters,
-                src => { var r = new Mat(); Cv2.Threshold(src, r, thresh, 255.0, threshType); return r; });
+                src => { var r = new Mat(); appliedThreshold = Cv2.Threshold(src, r, thresh, 255.0, threshType); return r; });
         }
 
-        var outputs = new Dictionary<string, object?> { ["Image"] = result };
+        var outputs = new Dictionary<string, object?> { ["Image"] = result, ["Threshold"] = appliedThreshold };
         RoiParameters.AddToOutputs(outputs, parameters);
         return outputs;
     }
