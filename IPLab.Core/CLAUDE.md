@@ -57,21 +57,24 @@ See the root [CLAUDE.md](../CLAUDE.md) for project-level context.
 
 ### Prefer bulk OpenCV operations over C# loops
 
-OpenCV's native functions are compiled with SIMD intrinsics (SSE/AVX/NEON) and run as optimised native code. Always prefer them over hand-written C# loops for operations on whole Mats.
+**Rule: always prefer native OpenCV functions over hand-written C# pixel loops.** They are compiled with SIMD intrinsics (SSE/AVX/NEON), tested, and run at the same speed on net8.0 and net48, while managed per-pixel loops are several times slower on net48's JIT. Write a C# loop only over small 1-D data (a profile, a list of peaks), never over image pixels.
 
 | Instead of… | Use… |
 |---|---|
 | Manual column-average double loop | `Cv2.Reduce(mat, dst, ReduceDimension.Row, ReduceTypes.Avg, MatType.CV_64F)` |
 | Manual box-filter / convolution loop | `Cv2.Filter2D(src, dst, dtype, kernel, anchor, borderType)` |
 | Manual per-pixel arithmetic | `Cv2.Subtract`, `Cv2.Multiply`, `Cv2.Threshold`, etc. |
+| Bilinear sampling of a rotated rectangle | Crop its bounding box, then `Cv2.WarpAffine(..., InterpolationFlags.Linear \| InterpolationFlags.WarpInverseMap)` into an upright patch |
 
-### Element-wise access in C# loops: arrays beat `Mat.At<T>()`
+`WarpAffine` and `Remap` with `INTER_LINEAR` round every sample position to 1/32 px, for float images too; on 8-bit images the result is also rounded to integers. Convert the crop to `CV_32F` before warping, and expect sub-pixel results to differ from exact bilinear sampling by up to about 0.02 px.
 
-`Mat.At<T>()` called per-iteration in a C# loop carries managed overhead on every call and is typically slower than a plain `double[]`. When C# logic must iterate element-by-element:
+### Element-wise access: never per pixel through `At<T>()` or an indexer
+
+`Mat.At<T>()` and `GetGenericIndexer<T>()` are both slow per element. In OpenCvSharp 4.11 each indexer read is a virtual call, two interface calls for the steps, and `Marshal.PtrToStructure<T>`, which boxes on net48: about 100 ns per read on net48. A bilinear sample through it costs about 400 ns.
+
+When C# logic must iterate element-by-element:
 
 1. **Bulk operation on the whole Mat** — OpenCV function (SIMD path).
-2. **Extract to a C# array** — then loop over the array with no overhead.
+2. **Extract to a C# array** (`GetArray`) — then loop over the array with no overhead.
 
-`GetGenericIndexer<T>()` is an acceptable middle ground: it uses direct pointer arithmetic and is roughly as fast as array access, without a full extraction copy.
-
-Never call `Mat.At<T>()` inside a hot loop.
+An indexer is fine only for a handful of reads (a small kernel, a few peaks), never inside a loop over pixels.

@@ -2,6 +2,44 @@
 
 > Completed items are erased from this file, not struck out.
 
+## ⚠ HIGH PRIORITY: NuGet publishing blocked by a hacked nuget.org account
+
+**Problem.** `IPLab.Core` (and `VibeDxf.Wpf`) are owned by the nuget.org account
+[`yoav.miller`](https://www.nuget.org/profiles/yoav.miller). Its Microsoft sign-in (the personal
+one) was hacked and is now blocked or deleted, so nobody can sign in to that account. The current
+account is [`yomi1984`](https://www.nuget.org/profiles/yomi1984) (work Microsoft sign-in), which owns
+no packages, so nuget.org refuses every push of `IPLab.Core` with 403.
+
+**Already done (2026-12-14):**
+- `.github/workflows/publish-nuget.yml` on GitHub (`origin`): pushing a tag `v<Version>` that matches
+  `<Version>` in `IPLab.Core.csproj` runs the Core tests, packs, gets a one-hour key through
+  nuget.org Trusted Publishing and pushes. No API key is stored anywhere.
+- nuget.org Trusted Publishing policy "IPLab GitHub Actions" on `yomi1984`: repository
+  `yoavmil/IPLab`, workflow `publish-nuget.yml`, no environment, scope "push only new package
+  versions", package `IPLab.Core`.
+- GitHub repository secret `NUGET_USER` = `yomi1984`.
+- E-mailed support@nuget.org from the hacked account's own address, asking them to lock
+  `yoav.miller`, revoke its API keys, and transfer `IPLab.Core` and `VibeDxf.Wpf` to `yomi1984`.
+  Their reply goes to the personal Gmail inbox.
+- Last run, [`v1.0.0-alpha.23`](https://github.com/yoavmil/IPLab/actions/runs/49305382641), passed
+  every step except Push (403, `yomi1984` does not own the package). Tag `v1.0.0-alpha.22` points
+  at a commit whose push step was broken; that version was never published and is skipped.
+
+**Next steps:**
+1. Follow up with nuget.org support. If there is no reply within a week, send again or use
+   "Contact Support" on nuget.org. If they refuse the transfer, the fallback is a new package ID
+   owned by `yomi1984` (consumers such as BumpXact then switch to it).
+2. Once `yomi1984` owns `IPLab.Core`: open the `alpha.23` run and click **Re-run jobs**. The re-run
+   gets a fresh token, so no new tag is needed. Check that 1.0.0-alpha.23 appears on nuget.org.
+3. Check that every `VibeDxf.Wpf` version (0.2.0-preview.1 to 0.4.1, published 2026-10-22 to
+   2026-11-24) was published by you; unlist any that were not and tell support. Add a Trusted
+   Publishing policy for it too if it should publish from GitHub.
+4. Update the "NuGet Distribution" section of `CLAUDE.md` (it still says publishing is a manual
+   step) to describe tag-based publishing, then delete this entry.
+
+**Meanwhile:** the newest `IPLab.Core` on nuget.org is 1.0.0-alpha.21 (2026-09-14, same date as the
+local `nupkg` copy; nothing was published after it). Keep consumers pinned to it until this is fixed.
+
 ## Docs
 
 - **Document algorithm vs. wrapper distinction in OPERATORS.md** — `FindStripeEdges` is a self-contained algorithm (1D projection, box-difference derivative, parabolic interpolation, subpixel peak detection) rather than a thin wrapper around a single OpenCV call like most other operators. OPERATORS.md should acknowledge this distinction — e.g. a short prose section explaining that most operators delegate to one `Cv2.*` function while a few implement multi-step algorithms internally. The `FindStripeEdges` entry should note its algorithmic nature (caliper-style 1D edge finder, not an OpenCV primitive) so readers know what to expect when reading or modifying its implementation.
@@ -10,10 +48,6 @@
   quick-start (how to build and run the desktop app), and links to OPERATORS.md and
   `IPLab.Core/README.md`. Include a *Usage example* section that links to
   [`scripts/Waviness/`](../scripts/Waviness/) as a worked end-to-end example.
-
-## CI / CD
-
-- **GitHub Actions: publish IPLab.Core to NuGet.org on git tag** — a workflow that triggers on `v*.*.*` tag pushes and publishes the package. Use NuGet.org Trusted Publishers (OIDC) to avoid storing an API key.
 
 ## IPLab.Core
 

@@ -6,9 +6,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>IPLab.ico</ApplicationIcon>
     <RootNamespace>IPLab.UI</RootNamespace>
     <AssemblyName>IPLab.UI</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="IPLab.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\3rd\Nodify\Nodify.csproj" />

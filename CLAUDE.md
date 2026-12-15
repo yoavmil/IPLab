@@ -29,19 +29,23 @@ First version: **offline image processing only** — no live camera, no video, n
 
 **FlowEx** — the runtime executor. Responsibilities: run full flow or a single operator, resolve dependencies, store intermediate results (Mat objects, contours, etc.), report status and errors.
 
-## Architecture Direction
+## Task guide
 
-See [docs/DESIGN.md](docs/DESIGN.md) for core interface definitions and diagrams.
-See [docs/OPERATORS.md](docs/OPERATORS.md) for the catalogue of built-in operators.
-See [docs/TODO.md](docs/TODO.md) for the backlog of planned work and known gaps.
-See [IPLab.Core/CLAUDE.md](IPLab.Core/CLAUDE.md) for operator implementation rules and OpenCV coding patterns.
-See [IPLab.UI/CLAUDE.md](IPLab.UI/CLAUDE.md) for UI-specific rules and Nodify implementation notes.
+Check [the backlog](docs/TODO.md) first, then read the documents relevant to your task. Update this list when adding, moving or removing project Markdown files.
+
+- **Architecture and workflow** — [Core design](docs/DESIGN.md), [loop plan](docs/loop%20plan.md), [Nodify workflow guide](docs/nodify-workflow-implementation-guide.md)
+- **Image processing** — [Core implementation rules](IPLab.Core/CLAUDE.md), [operator catalogue](docs/OPERATORS.md), [edge operator runtime notes](new_tasks/edge-operator-runtime.md)
+- **Desktop UI** — [UI and Nodify rules](IPLab.UI/CLAUDE.md), [RControls](3rd/RControls/RControls.md)
+- **Libraries and scripts** — [Core package README](IPLab.Core/README.md), [logging](common/Log/readme.md), [Waviness](scripts/Waviness/README.md)
+- [Agent entry point](AGENTS.md)
 
 **Rule: before starting any task, check [docs/TODO.md](docs/TODO.md) for an entry that covers or overlaps it.** If one exists, tell the user and follow the design it describes (or discuss the differences). When the task is done, delete that entry.
 
 ## Documentation
 
 **Rule: prefer images to long text in the docs.** One informative image (a chart, an annotated crop, a before/after) with a one-line caption replaces paragraphs of explanation. Keep the prose short and let the image carry the explanation.
+
+**Rule: doc captions and alt text describe what the image shows about the operator, never what the image is or where it comes from.** Leave the application out of scope: no names of samples, products, materials or customer jobs (e.g. "foil", "trench"), only what is visible (the ROI, the stripes, the detected edges).
 
 **Rule: for every code change that adds or changes documentation, ask the user which image to use before writing that section.** Propose concrete candidates (what it would show and from which data), and generate the chosen one. Store doc images under `docs/images/`, named `<operator-or-topic>-<what>.png` (e.g. `findstripeedges-kernels.png`), and link them with relative paths.
 

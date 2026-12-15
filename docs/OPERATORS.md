@@ -404,13 +404,17 @@ Raw output commonly contains degenerate contours (zero area, self-intersecting r
 
 Finds the N most prominent sub-pixel edges along a rotated stripe ROI by sampling a 1D profile via bilinear interpolation, applying a derivative kernel (box-difference or Gaussian), and locating peaks with parabolic sub-pixel refinement.
 
+The ROI band (yellow, arrow = scan direction) and one line per detected edge.
+
+![FindStripeEdges in IPLab: a yellow ROI band across seven dark stripes, with an orange line at each of the 14 detected stripe edges](images/findstripeedges-usage.png)
+
 **Kernels.** `Box` (default) weighs every sample within ±`FilterSize/2` equally. `Gaussian` (σ = `FilterSize`/6) weighs the samples next to the edge, so neighbouring edges and image borders disturb it far less. For both, an ideal step of height A scores about A, so `ThresholdValue` is a contrast in gray levels.
 
 ![Weights of the Box and Gaussian derivative kernels at FilterSize 60](images/findstripeedges-kernels.png)
 
 Same edge on a real image (`FilterSize` 60, after a 5 px median `NoiseFilter`): Box is pulled up to 2.9 px off; Gaussian stays within 0.15 px.
 
-![A trench image and a pixel-level zoom of one bright line, with the Box and Gaussian edge positions and a reference position](images/findstripeedges-trench-zoom.png)
+![A striped image and a pixel-level zoom of one bright line, with the Box and Gaussian edge positions and a reference position](images/findstripeedges-trench-zoom.png)
 
 Switching an existing flow to `Gaussian` moves its edges.
 
@@ -446,6 +450,9 @@ All four output arrays share the same index and are always the same length (≤ 
 
 Fits a sub-pixel straight line to a single prominent edge within a rotated ROI. The ROI is divided into `StripeCount` stripes along its height axis; each stripe calls `FindStripeEdgesOperator` internally to locate one edge candidate. Iterative outlier rejection in the ROI's (s, t) coordinate system fits a line through the surviving positions. The `Line` output spans the full ROI height along the fitted line. Inlier `Points` and `Score` are sorted from one end of the ROI to the other so `Points[0]`…`Points[N-1]` form an ordered polyline.
 
+The ROI (yellow, arrow = scan direction), one edge point per stripe (green) and the fitted line (orange).
+
+![DetectLinearEdge in IPLab: a tall yellow ROI across a vertical bright-to-dark edge, green edge points down its length and the orange fitted line through them](images/detectlinearedge-usage.png)
 
 Supports [ROI](#roi).
 

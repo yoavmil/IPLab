@@ -7,8 +7,8 @@ namespace IPLab.Core.Operators;
 
 /// <summary>
 /// Detects a sub-pixel straight line edge within a rotated ROI.
-/// The ROI is split into <c>StripeCount</c> stripes along the height axis; each stripe is
-/// processed by <see cref="FindStripeEdgesOperator.FindEdges"/> to locate one edge candidate.
+/// The ROI is split into <c>StripeCount</c> stripes along the height axis; all stripes are sampled and
+/// filtered in one pass by <c>FindStripeEdgesOperator.FindEdges</c>, which locates one edge candidate per stripe.
 /// Outlier rejection fits a line through the candidates and removes stripes whose residuals
 /// exceed 3 pixels. The <c>Line</c> output spans the full ROI height along the fitted line.
 /// </summary>
@@ -86,23 +86,26 @@ public class DetectLinearEdgeOperator : IOperatorType
 
         // ── Per-stripe edge detection ─────────────────────────────────────────────
 
-        var hits = new List<(Point2f point, double score, double s, double t)>();
-
+        var stripeRois = new RoiDef[stripeCount];
         for (int k = 0; k < stripeCount; k++)
         {
             // Offset of this stripe's center from the ROI center along the height axis.
             double offset = ((k + 0.5) / stripeCount - 0.5) * roi.Height;
 
-            var stripeRoi = new RoiDef(
+            stripeRois[k] = new RoiDef(
                 roi.CX + offset * vx,
                 roi.CY + offset * vy,
                 roi.Width, stripeWidth,
                 roi.Angle);
+        }
 
-            var edges = FindStripeEdgesOperator.FindEdges(
-                image, stripeRoi, filterSize, threshMode, threshVal, polarity,
-                maxEdges: 1, edgeSelect: edgeSelect, kernel: kernel);
+        var stripeEdges = FindStripeEdgesOperator.FindEdges(
+            image, stripeRois, filterSize, threshMode, threshVal, polarity,
+            maxEdges: 1, edgeSelect: edgeSelect, kernel: kernel);
 
+        var hits = new List<(Point2f point, double score, double s, double t)>();
+        foreach (var edges in stripeEdges)
+        {
             if (edges.Count > 0)
             {
                 var p = edges[0].Point;
