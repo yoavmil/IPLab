@@ -77,8 +77,25 @@ public static class FlowDefSerializer
 
     // ── Deserialize ──────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Reads a flow file and deserializes it, using <paramref name="registry"/> to resolve operator types. The
+    /// flow's <see cref="IFlowDef.BaseDirectory"/> is the file's folder, so relative file paths in the flow
+    /// resolve next to the flow file.
+    /// </summary>
+    public static Flow Load(string path, OperatorRegistry registry)
+    {
+        var fullPath = Path.GetFullPath(path);
+        return Deserialize(File.ReadAllText(fullPath), registry, Path.GetDirectoryName(fullPath));
+    }
+
     /// <summary>Deserializes a JSON string produced by <see cref="Serialize"/> back into a <see cref="Flow"/>, using <paramref name="registry"/> to resolve operator types.</summary>
-    public static Flow Deserialize(string json, OperatorRegistry registry)
+    /// <param name="json">The flow JSON.</param>
+    /// <param name="registry">Resolves operator type names.</param>
+    /// <param name="baseDirectory">
+    /// The folder relative file paths resolve against, normally the folder the JSON was read from;
+    /// <see langword="null"/> resolves them against the application's folder. <see cref="Load"/> sets it for you.
+    /// </param>
+    public static Flow Deserialize(string json, OperatorRegistry registry, string? baseDirectory = null)
     {
         FlowDto dto;
         try
@@ -169,7 +186,7 @@ public static class FlowDefSerializer
             .Where(d => d.SourceSide.HasValue && d.TargetSide.HasValue && validOpIds.Contains(d.OperatorId))
             .Select(d => new DependencyLayout(d.DependencyId, d.SourceSide!.Value, d.TargetSide!.Value));
 
-        return new Flow(new FlowDef(operators), new FlowLayout(opLayouts, depLayouts));
+        return new Flow(new FlowDef(operators, baseDirectory), new FlowLayout(opLayouts, depLayouts));
     }
 
     private static object? CoerceValue(JsonElement? element,

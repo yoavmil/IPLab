@@ -22,7 +22,7 @@ public class TemplateMatchOperator : IOperatorType, ICacheInvalidationProvider
     public IReadOnlyList<ParameterDescriptor> ParameterSchema =>
     [
         new() { Name = "Image", Label = "Image", ConnectableType = typeof(Mat) },
-        new() { Name = "TemplatePath", Label = "Template", Type = ParameterType.String, DefaultValue = "" },
+        new() { Name = "TemplatePath", Label = "Template", Type = ParameterType.FilePath, DefaultValue = "" },
         new() { Name = "MinScore", Label = "Minimum Score", Type = ParameterType.Double, DefaultValue = 0.8, Min = 0.0, Max = 1.0 },
         new() { Name = "MaxMatches", Label = "Maximum Matches", Type = ParameterType.Int, ConnectableType = typeof(int), DefaultValue = 100, Min = 0 },
         new() { Name = "OverlapThreshold", Label = "Maximum Overlap", Type = ParameterType.Double, DefaultValue = 0.3, Min = 0.0, Max = 1.0 },

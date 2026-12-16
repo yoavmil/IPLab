@@ -33,7 +33,8 @@ public partial class TemplateEditorWindow : System.Windows.Window
         }
 
         var pathParameter = context.Node.Parameters.First(p => p.Name == "TemplatePath");
-        var dialog = new TemplateEditorWindow(image, pathParameter.ValueText)
+        var templatePath = string.IsNullOrWhiteSpace(pathParameter.ValueText) ? null : pathParameter.ResolvedPath;
+        var dialog = new TemplateEditorWindow(image, templatePath)
         {
             Owner = context.Owner,
         };

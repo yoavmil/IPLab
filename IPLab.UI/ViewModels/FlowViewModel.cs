@@ -18,12 +18,15 @@ public class FlowViewModel
     private readonly Action<OperatorNodeViewModel>? _onOpenSettings;
     private readonly Action<OperatorNodeViewModel>? _onSelected;
     private readonly Action<OperatorNodeViewModel>? _onBeforeDeleteNode;
+    private readonly Func<string?> _baseDirectory;
 
     public FlowViewModel(IFlow flow,
                          Action<OperatorNodeViewModel>? onOpenSettings = null,
                          Action<OperatorNodeViewModel>? onSelected = null,
-                         Action<OperatorNodeViewModel>? onBeforeDeleteNode = null)
+                         Action<OperatorNodeViewModel>? onBeforeDeleteNode = null,
+                         Func<string?>? baseDirectory = null)
     {
+        _baseDirectory         = baseDirectory ?? (() => null);
         _onOpenSettings        = onOpenSettings;
         _onSelected            = onSelected;
         _onBeforeDeleteNode    = onBeforeDeleteNode;
@@ -37,6 +40,14 @@ public class FlowViewModel
 
         var nodeMap = BuildNodes(flow.Def, positionsLookup);
         BuildConnections(flow.Def, nodeMap, sidesLookup);
+    }
+
+    // Re-reads every file parameter's resolved path, after the flow file moved to another folder.
+    public void RefreshResolvedPaths()
+    {
+        foreach (var node in Nodes)
+            foreach (var parameter in node.Parameters)
+                parameter.RefreshResolvedPath();
     }
 
     public void AddNode(IOperatorType type)
@@ -69,7 +80,7 @@ public class FlowViewModel
             .ToList();
 
         Nodes.Add(new OperatorNodeViewModel(op, availableSources,
-            _onOpenSettings, _onSelected, RebuildDescendantSources, OnDeleteNode)
+            _onOpenSettings, _onSelected, RebuildDescendantSources, OnDeleteNode, _baseDirectory)
         {
             Location = pos
         });
@@ -268,7 +279,7 @@ public class FlowViewModel
                 var pos     = positionsLookup.TryGetValue(ops[i].Id, out var p) ? p : autoPos;
 
                 var node = new OperatorNodeViewModel(ops[i], availableSources,
-                    _onOpenSettings, _onSelected, RebuildDescendantSources, OnDeleteNode)
+                    _onOpenSettings, _onSelected, RebuildDescendantSources, OnDeleteNode, _baseDirectory)
                 {
                     Location = pos
                 };

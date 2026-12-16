@@ -32,7 +32,7 @@ public class UndistortOperator : IOperatorType, ICacheInvalidationProvider
     public IReadOnlyList<ParameterDescriptor> ParameterSchema =>
     [
         new() { Name = "Image",         Label = "Image",            ConnectableType = typeof(Mat) },
-        new() { Name = "CalibFilePath", Label = "Calibration File", Type = ParameterType.String, ConnectableType = typeof(string) },
+        new() { Name = "CalibFilePath", Label = "Calibration File", Type = ParameterType.FilePath, ConnectableType = typeof(string) },
     ];
 
     /// <inheritdoc/>

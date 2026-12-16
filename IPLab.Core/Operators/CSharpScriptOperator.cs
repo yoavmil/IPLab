@@ -22,7 +22,7 @@ public class CSharpScriptOperator : IOperatorType
     /// <inheritdoc/>
     public IReadOnlyList<ParameterDescriptor> ParameterSchema =>
     [
-        new() { Name = "ScriptPath", Label = "Script Path", Type = ParameterType.String, DefaultValue = "" },
+        new() { Name = "ScriptPath", Label = "Script Path", Type = ParameterType.FilePath, DefaultValue = "" },
         new() { Name = "In1", Label = "In 1", ConnectableType = typeof(object) },
         new() { Name = "In2", Label = "In 2", ConnectableType = typeof(object) },
         new() { Name = "In3", Label = "In 3", ConnectableType = typeof(object) },

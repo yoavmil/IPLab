@@ -16,7 +16,12 @@ public enum ParameterType
     /// <summary>Wire-only socket with no editable UI control. Default when <see cref="ParameterDescriptor.Type"/> is omitted.</summary>
     Object,
     /// <summary>Multi-value string list (e.g. a list of file paths).</summary>
-    StringList
+    StringList,
+    /// <summary>
+    /// Free-text input holding a file path. <see cref="Runtime.FlowEx"/> resolves a relative path against
+    /// <see cref="Interfaces.IFlowDef.BaseDirectory"/> before the operator runs; see <see cref="Utilities.FlowPaths"/>.
+    /// </summary>
+    FilePath
 }
 
 /// <summary>Execution state of an operator in the runtime.</summary>

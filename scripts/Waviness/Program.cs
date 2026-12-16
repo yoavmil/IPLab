@@ -61,7 +61,7 @@ await Parallel.ForEachAsync(
         Console.WriteLine($"{imagePath} ({i + 1}/{imagePaths.Length})");
 
         // Each task gets its own flow instance — the flow object is mutated per image.
-        var flow           = FlowDefSerializer.Deserialize(json, OperatorRegistry.CreateDefault());
+        var flow           = FlowDefSerializer.Deserialize(json, OperatorRegistry.CreateDefault(), Path.GetDirectoryName(flowPath));
         var loadImg        = flow.Def.Operators.First(o => o.Type.TypeName == "LoadImage");
         var filePathsParam = loadImg.Parameters.FirstOrDefault(p => p.Name == "FilePaths");
         var filePathParam  = loadImg.Parameters.FirstOrDefault(p => p.Name == "FilePath");

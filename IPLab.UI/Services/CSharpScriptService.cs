@@ -10,7 +10,7 @@ internal static class CSharpScriptService
     public static void BrowseScript(IReadOnlyList<ViewModels.ParameterEditViewModel> parameters)
     {
         var pathParam = parameters.FirstOrDefault(p => p.Name == "ScriptPath");
-        var current   = pathParam?.ValueText ?? string.Empty;
+        var current   = pathParam is { ValueText: { Length: > 0 } } ? pathParam.ResolvedPath : string.Empty;
 
         var dlg = new SaveFileDialog
         {
@@ -24,7 +24,7 @@ internal static class CSharpScriptService
         {
             try
             {
-                dlg.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(current));
+                dlg.InitialDirectory = Path.GetDirectoryName(current);
                 dlg.FileName         = Path.GetFileName(current);
             }
             catch { /* bad path — let dialog open at default location */ }
@@ -45,12 +45,13 @@ internal static class CSharpScriptService
         }
 
         if (pathParam != null)
-            pathParam.ValueText = selected;
+            pathParam.ValueText = pathParam.ToFlowRelativePath(selected);
     }
 
     public static void ScaffoldDebugProject(IReadOnlyList<ViewModels.ParameterEditViewModel> parameters)
     {
-        var scriptPath = parameters.FirstOrDefault(p => p.Name == "ScriptPath")?.ValueText ?? string.Empty;
+        var pathParam  = parameters.FirstOrDefault(p => p.Name == "ScriptPath");
+        var scriptPath = pathParam is { ValueText: { Length: > 0 } } ? pathParam.ResolvedPath : string.Empty;
 
         if (string.IsNullOrWhiteSpace(scriptPath))
         {
@@ -61,7 +62,7 @@ internal static class CSharpScriptService
 
         try
         {
-            var scriptDir  = Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? string.Empty;
+            var scriptDir  = Path.GetDirectoryName(scriptPath) ?? string.Empty;
             var scriptName = Path.GetFileNameWithoutExtension(scriptPath);
             var debugDir   = Path.Combine(scriptDir, scriptName + "_debug");
 

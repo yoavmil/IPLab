@@ -34,6 +34,10 @@ public class MainViewModel : ViewModelBase
 
     private string  _savedJson       = string.Empty;
     private string? _currentFilePath = null;
+
+    // Relative file paths in the flow resolve against the open flow file's folder; null for an unsaved flow.
+    private string? CurrentBaseDirectory =>
+        _currentFilePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(_currentFilePath));
     private readonly IPLabSettings _settings;
     private readonly OperatorEditorRegistry _operatorEditors;
 
@@ -185,7 +189,8 @@ public class MainViewModel : ViewModelBase
         onOpenSettings:     node => EditingNode = (EditingNode == node) ? null : node,
         onSelected:         node => SelectedNode = node,
         onBeforeDeleteNode: node => { if (EditingNode == node) EditingNode = null;
-                                      if (SelectedNode == node) SelectedNode = null; });
+                                      if (SelectedNode == node) SelectedNode = null; },
+        baseDirectory:      () => CurrentBaseDirectory);
 
     private object? ResolveNodeParameter(OperatorNodeViewModel node, string parameterName)
     {
@@ -383,6 +388,7 @@ public class MainViewModel : ViewModelBase
         var json = SerializeCurrentFlow();
         File.WriteAllText(dialog.FileName, json);
         _currentFilePath = dialog.FileName;
+        Flow.RefreshResolvedPaths();
         _savedJson       = json;
         _settings.LastFlowPath = _currentFilePath;
         SettingsStore.Save(_settings);
@@ -403,14 +409,14 @@ public class MainViewModel : ViewModelBase
 
         try
         {
-            var flow = FlowDefSerializer.Deserialize(
-                File.ReadAllText(dialog.FileName), OperatorRegistry.CreateDefault());
+            var flow = FlowDefSerializer.Load(dialog.FileName, OperatorRegistry.CreateDefault());
 
             EditingNode = null;
             _execution.Clear();
             _inspector.Clear();
             Flow = CreateFlowViewModel(flow);
             _currentFilePath = dialog.FileName;
+            Flow.RefreshResolvedPaths();
             _savedJson       = SerializeCurrentFlow();
             _settings.LastFlowPath = _currentFilePath;
             SettingsStore.Save(_settings);
@@ -430,12 +436,13 @@ public class MainViewModel : ViewModelBase
             Type         = node.Operator.Type,
             Parameters   = [.. node.Parameters.Select(p => p.ToParameterValue())],
             Dependencies = [.. node.Dependencies]
-        }));
+        }),
+        CurrentBaseDirectory);
 
     private static (IFlow? Flow, string? Error) TryLoadFlowFromPath(string? path)
     {
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return (null, null);
-        try   { return (FlowDefSerializer.Deserialize(File.ReadAllText(path), OperatorRegistry.CreateDefault()), null); }
+        try   { return (FlowDefSerializer.Load(path, OperatorRegistry.CreateDefault()), null); }
         catch (Exception ex) { return (null, ex.Message); }
     }
 

@@ -85,7 +85,8 @@ public class OperatorNodeViewModel : ViewModelBase
                                   Action<OperatorNodeViewModel>? onOpenSettings = null,
                                   Action<OperatorNodeViewModel>? onSelected = null,
                                   Action<OperatorNodeViewModel>? onDisplayNameChanged = null,
-                                  Action<OperatorNodeViewModel>? onDelete = null)
+                                  Action<OperatorNodeViewModel>? onDelete = null,
+                                  Func<string?>? baseDirectory = null)
     {
         Operator               = op;
         Id                     = op.Id;
@@ -101,7 +102,7 @@ public class OperatorNodeViewModel : ViewModelBase
             .Select(schema =>
             {
                 var value = op.Parameters.FirstOrDefault(p => p.Name == schema.Name);
-                return new ParameterEditViewModel(schema, value, sources);
+                return new ParameterEditViewModel(schema, value, sources, baseDirectory);
             })
             .ToList();
 

@@ -259,7 +259,7 @@ public class FlowEx : IFlowEx
 
         int n = mode == LoopMode.Discrete ? 1 : count;
 
-        var bodyFlowDef = BuildBodyFlowDef(ctx, n, mode);
+        var bodyFlowDef = BuildBodyFlowDef(ctx, n, mode, _flow.BaseDirectory);
 
         // Seed: all outer results (excluding loop ops) plus per-iteration LoopStart phantoms.
         var loopIds = ctx.Body.Select(o => o.Id).Append(ctx.Start.Id).Append(ctx.End.Id).ToHashSet();
@@ -383,7 +383,7 @@ public class FlowEx : IFlowEx
         }
     }
 
-    private static FlowDef BuildBodyFlowDef(LoopContext ctx, int n, LoopMode mode)
+    private static FlowDef BuildBodyFlowDef(LoopContext ctx, int n, LoopMode mode, string? baseDirectory)
     {
         var bodyAndEnd = ctx.Body.Append(ctx.End).ToList();
         var bodyIds = bodyAndEnd.Select(o => o.Id).ToHashSet();
@@ -433,7 +433,7 @@ public class FlowEx : IFlowEx
                 });
             }
         }
-        return new FlowDef(operators);
+        return new FlowDef(operators, baseDirectory);
     }
 
     // Builds the cache key compared between runs: the resolved parameters, plus any extra tokens an
@@ -564,6 +564,14 @@ public class FlowEx : IFlowEx
                 resolved[param.Name] = param.Value;
             }
         }
+
+        // File paths reach the operator as full paths, resolved against the flow's folder, whether they are
+        // literal or wired, so a relative path never depends on the process's working directory.
+        foreach (var descriptor in op.Type.ParameterSchema)
+            if (descriptor.Type == ParameterType.FilePath &&
+                resolved.TryGetValue(descriptor.Name, out var value) && value is string path)
+                resolved[descriptor.Name] = FlowPaths.Resolve(path, _flow.BaseDirectory);
+
         return resolved;
     }
 

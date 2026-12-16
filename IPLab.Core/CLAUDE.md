@@ -35,6 +35,8 @@ See the root [CLAUDE.md](../CLAUDE.md) for project-level context.
 
 **Rule: when an operator back-projects crop coordinates to image space, always use `rect.Width` / `rect.Height` (the clamped dimensions returned by `RoiParameters.Clamp`) — never `roi.Width` / `roi.Height` (the original unclamped dimensions). This applies to both the centre-row/column passed to `BackProject` and to any perpendicular-extent (`perpHalf`) used to compute line endpoints. When the ROI is partially outside the image, `rect` is smaller than the full ROI; using `roi` dimensions causes the back-projected centre and the line endpoints to land outside the visible image area. Tests must cover ROI-at-edge cases (e.g. `cy=0`, `cy=imageHeight`, and for rotated stripes the equivalent axis).**
 
+**Rule: a parameter that holds a file path uses `Type = ParameterType.FilePath`, never `String`.** `FlowEx` then hands the operator a full path, resolved as described in [File paths](../docs/OPERATORS.md#file-paths); operators never resolve paths themselves.
+
 **Rule: operators with file-backed parameters that affect execution must implement `ICacheInvalidationProvider` and include stable file metadata in their cache tokens. If decoded file content is also cached inside the operator, key it by full path plus modification time and length, and dispose replaced `Mat` instances once no running call still uses them. `TemplateMatchOperator` is the reference implementation.**
 
 ### Concurrency

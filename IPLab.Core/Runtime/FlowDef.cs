@@ -11,11 +11,17 @@ public class FlowDef : IFlowDef
     private readonly ReadOnlyObservableCollection<IOperator> _readOnlyOperators;
 
     /// <summary>Initializes a new <see cref="FlowDef"/>, optionally pre-populated with operators.</summary>
-    public FlowDef(IEnumerable<IOperator>? operators = null)
+    /// <param name="operators">The operators in the flow.</param>
+    /// <param name="baseDirectory">The folder relative file paths resolve against; see <see cref="BaseDirectory"/>.</param>
+    public FlowDef(IEnumerable<IOperator>? operators = null, string? baseDirectory = null)
     {
         _operators = new ObservableCollection<IOperator>(operators ?? []);
         _readOnlyOperators = new ReadOnlyObservableCollection<IOperator>(_operators);
+        BaseDirectory = baseDirectory;
     }
+
+    /// <inheritdoc/>
+    public string? BaseDirectory { get; }
 
     // IReadOnlyList<T> for the interface contract; the runtime type is
     // ReadOnlyObservableCollection so WPF bindings still receive CollectionChanged events.

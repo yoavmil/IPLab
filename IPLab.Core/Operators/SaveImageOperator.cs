@@ -20,7 +20,7 @@ public class SaveImageOperator : IOperatorType
     public IReadOnlyList<ParameterDescriptor> ParameterSchema =>
     [
         new() { Name = "Image",    Label = "Image",     ConnectableType = typeof(Mat) },
-        new() { Name = "FilePath", Label = "File Path", Type = ParameterType.String }
+        new() { Name = "FilePath", Label = "File Path", Type = ParameterType.FilePath }
     ];
     /// <inheritdoc/>
     public IReadOnlyList<OutputPortDescriptor> OutputPorts => [];

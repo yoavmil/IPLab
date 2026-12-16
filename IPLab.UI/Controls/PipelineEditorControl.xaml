@@ -294,6 +294,10 @@
                                                 <ColumnDefinition Width="26" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
 
                                             <!-- Parameter label -->
                                             <TextBlock Grid.Column="0"
@@ -427,6 +431,21 @@
                                                 </TextBlock>
 
                                             </Grid>
+
+                                            <!-- File path: the full path the runtime uses; click to show it in Explorer -->
+                                            <TextBlock Grid.Row="1" Grid.Column="2"
+                                                       Margin="2 2 0 0"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="{Binding ShowResolvedPath, Converter={StaticResource BoolToVis}}">
+                                                <Hyperlink Command="{Binding ShowInExplorerCommand}"
+                                                           Foreground="#4FA3E0"
+                                                           ToolTip="Show in Explorer"
+                                                           Cursor="Hand">
+                                                    <Run Text="{Binding ResolvedPath, Mode=OneWay}" />
+                                                </Hyperlink><Run Text="{Binding ResolvedPathNote, Mode=OneWay}"
+                                                                 Foreground="#E0A040" />
+                                            </TextBlock>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

@@ -16,18 +16,23 @@ dotnet add package IPLab.Core
 ## Quick start
 
 ```csharp
-using IPLab.Core;
+using IPLab.Core.Operators;
+using IPLab.Core.Runtime;
+using IPLab.Core.Serialization;
+using OpenCvSharp;
 
-// Load a saved flow from JSON
-var flow = FlowDefSerializer.Deserialize(File.ReadAllText("my-flow.ipl"));
+// Load a saved flow; relative file paths in it (scripts, templates, calibration files) resolve next to the flow file
+var flow = FlowDefSerializer.Load("my-flow.ipl", OperatorRegistry.CreateDefault());
 
 // Execute it
-var executor = new FlowEx(flow);
+var executor = new FlowEx(flow.Def);
 await executor.RunAllAsync(CancellationToken.None);
 
 // Read a result — each entry carries the operator's outputs, Execute duration, and exception (if it failed)
 var image = executor.IntermediateResults["O1"].Outputs["Image"] as Mat;
 ```
+
+How relative file paths resolve: [File paths](https://github.com/yoavmil/IPLab/blob/master/docs/OPERATORS.md#file-paths).
 
 ## Building flows in code
 

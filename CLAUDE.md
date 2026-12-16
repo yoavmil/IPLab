@@ -27,6 +27,10 @@ First version: **offline image processing only** — no live camera, no video, n
 
 **Flow** — the complete visual pipeline: which operators exist, how they are connected, what parameters each uses, enough to save/load/execute.
 
+**Dependency (line)** — an execution-order link drawn as a line between two operators: the target runs after the source. Transitive: A → B → C orders C after A without an A → C line.
+
+**Wire** — a parameter's source: which output port of which operator feeds it (`ParameterValue.Source`). Not drawn; chosen in the parameter's source picker. The source must be an ancestor of the operator (reachable through lines). See [Dependencies (lines) vs. wires](docs/DESIGN.md#dependencies-lines-vs-wires).
+
 **FlowEx** — the runtime executor. Responsibilities: run full flow or a single operator, resolve dependencies, store intermediate results (Mat objects, contours, etc.), report status and errors.
 
 ## Task guide
@@ -47,7 +51,7 @@ Check [the backlog](docs/TODO.md) first, then read the documents relevant to you
 
 **Rule: doc captions and alt text describe what the image shows about the operator, never what the image is or where it comes from.** Leave the application out of scope: no names of samples, products, materials or customer jobs (e.g. "foil", "trench"), only what is visible (the ROI, the stripes, the detected edges).
 
-**Rule: for every code change that adds or changes documentation, ask the user which image to use before writing that section.** Propose concrete candidates (what it would show and from which data), and generate the chosen one. Store doc images under `docs/images/`, named `<operator-or-topic>-<what>.png` (e.g. `findstripeedges-kernels.png`), and link them with relative paths.
+**Rule: when documentation of image-processing behaviour is added or changed (what an operator does to an image, what it detects, how its parameters change the result), ask the user which image to use before writing that section.** Other documentation (file handling, the UI, the runtime, APIs) needs no image unless the user asks for one. Propose concrete candidates (what it would show and from which data), and generate the chosen one. Store doc images under `docs/images/`, named `<operator-or-topic>-<what>.png` (e.g. `findstripeedges-kernels.png`), and link them with relative paths.
 
 ## Design Decisions
 

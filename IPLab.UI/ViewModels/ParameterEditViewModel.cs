@@ -1,6 +1,10 @@
 using IPLab.Core.Models;
+using IPLab.Core.Utilities;
+using IPLab.UI.Services;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
+using System.Windows.Input;
 
 namespace IPLab.UI.ViewModels;
 
@@ -15,6 +19,36 @@ public class ParameterEditViewModel : ViewModelBase
     public bool                       IsEnum       => Type == ParameterType.Enum;
     public bool                       IsStringList => Type == ParameterType.StringList;
     public bool                       IsBool       => Type == ParameterType.Bool;
+    public bool                       IsFilePath   => Type == ParameterType.FilePath;
+
+    // The folder of the open flow file (null for an unsaved flow); relative file paths resolve against it.
+    private readonly Func<string?> _baseDirectory;
+
+    // The full path the runtime will use for a literal FilePath value, resolved exactly as FlowEx resolves it.
+    public string ResolvedPath => FlowPaths.Resolve(ValueText, _baseDirectory());
+    public string ResolvedPathNote => File.Exists(ResolvedPath) ? string.Empty : " (not found)";
+    public bool   ShowResolvedPath => IsFilePath && !IsWired && !string.IsNullOrWhiteSpace(ValueText);
+    public ICommand ShowInExplorerCommand { get; }
+
+    // Returns fullPath relative to the flow file's folder when the file is inside that folder, so the flow can
+    // move together with it; otherwise (outside the folder, or an unsaved flow with no folder) fullPath itself.
+    public string ToFlowRelativePath(string fullPath)
+    {
+        if (_baseDirectory() is not { } folder) return fullPath;
+        var relative = Path.GetRelativePath(folder, fullPath);
+        bool outside = Path.IsPathRooted(relative) || relative == ".." ||
+                       relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+        return outside ? fullPath : relative;
+    }
+
+    // Re-reads the resolved path, e.g. after the flow was saved to another folder.
+    public void RefreshResolvedPath()
+    {
+        if (!IsFilePath) return;
+        RaisePropertyChanged(nameof(ResolvedPath));
+        RaisePropertyChanged(nameof(ResolvedPathNote));
+        RaisePropertyChanged(nameof(ShowResolvedPath));
+    }
 
     public ObservableCollection<string> FileList { get; } = [];
     public string FileListSummary => $"{FileList.Count} file(s)";
@@ -35,7 +69,7 @@ public class ParameterEditViewModel : ViewModelBase
     public bool IsWired
     {
         get => _isWired;
-        set { _isWired = value; RaisePropertyChanged(); }
+        set { _isWired = value; RaisePropertyChanged(); RefreshResolvedPath(); }
     }
 
     private SourceRefViewModel? _selectedSource;
@@ -53,6 +87,7 @@ public class ParameterEditViewModel : ViewModelBase
         {
             _valueText = ClampText(value);
             RaisePropertyChanged();
+            RefreshResolvedPath();
         }
     }
 
@@ -71,8 +106,11 @@ public class ParameterEditViewModel : ViewModelBase
     }
 
     public ParameterEditViewModel(ParameterDescriptor schema, ParameterValue? value,
-                                   IEnumerable<SourceRefViewModel> availableSources)
+                                   IEnumerable<SourceRefViewModel> availableSources,
+                                   Func<string?>? baseDirectory = null)
     {
+        _baseDirectory        = baseDirectory ?? (() => null);
+        ShowInExplorerCommand = new RelayCommand(() => ExplorerService.ShowInExplorer(ResolvedPath));
         Name             = schema.Name;
         Label            = schema.Label;
         Type             = schema.Type;

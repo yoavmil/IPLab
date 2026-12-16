@@ -84,7 +84,7 @@ Saves an image to disk. No output port — side effect only.
 | Key        | Label     | Type   | Connectable | Description           |
 |------------|-----------|--------|-------------|-----------------------|
 | `Image`    | Image     | Object | Yes         | Image Mat to save     |
-| `FilePath` | File Path | String | No          | Destination file path |
+| `FilePath` | File Path | FilePath | No        | Destination file path; see [File paths](#file-paths) |
 
 ---
 
@@ -541,7 +541,7 @@ find rotated versions of the pattern. The input and template channels must match
 | Key                 | Label           | Type   | Connectable | Description |
 |---------------------|-----------------|--------|-------------|-------------|
 | `Image`             | Image           | Object | Yes (Mat)   | Image in which to search for the template |
-| `TemplatePath`      | Template        | String | No          | Saved template selected or created with **Edit Template...** |
+| `TemplatePath`      | Template        | FilePath | No        | Saved template selected or created with **Edit Template...**; see [File paths](#file-paths) |
 | `MinScore`          | Minimum Score   | Double | No          | Required match confidence from 0 to 1; higher values are stricter (default 0.8) |
 | `MaxMatches`        | Maximum Matches | Int    | No          | Maximum number of results; 0 means unlimited (default 100) |
 | `OverlapThreshold`  | Maximum Overlap | Double | No          | How much two result boxes may overlap before the weaker one is removed (default 0.3) |
@@ -612,7 +612,7 @@ The schema of the resulting calibration data file can be found at [IPLab.Core/Mo
 | `AnchorX`        | Anchor X              | Double | No          | Normalized X (0–1) of the grid origin anchor; seeds grid inference and indexing (default 0.5) |
 | `AnchorY`        | Anchor Y              | Double | No          | Normalized Y (0–1) of the grid origin anchor (default 0.5) |
 | `SquareSizeMm`   | Square Size (mm)      | Double | No          | Physical edge length of one square in mm; when > 0 enables the `MmPerPixel` output (default 0 = disabled) |
-| `OutputFilePath` | Output File Path      | String | No          | When set, the calibration data is written to this path; left blank to skip saving |
+| `OutputFilePath` | Output File Path      | FilePath | No        | When set, the calibration data is written to this path; left blank to skip saving; see [File paths](#file-paths) |
 
 | Output Port      | Type               | Description |
 |------------------|--------------------|-------------|
@@ -640,7 +640,7 @@ Fails when the input is empty, the calibration file is missing/blank, the image 
 | Key              | Label            | Type   | Connectable | Description |
 |------------------|------------------|--------|-------------|-------------|
 | `Image`          | Image            | Object | Yes (Mat)   | Input Mat to undistort |
-| `CalibFilePath`  | Calibration File | String | Yes (string)| Path to a calibration file written by `DistortionCalibration` |
+| `CalibFilePath`  | Calibration File | FilePath | Yes (string)| Path to a calibration file written by `DistortionCalibration`; see [File paths](#file-paths) |
 
 | Output Port | Type | Description |
 |-------------|------|-------------|
@@ -767,11 +767,21 @@ Out2  = big.Length; // scalar count
 
 **Debugging in-script:** use `Console.WriteLine`, `Cv2.ImWrite`, or `Cv2.ImShow` / `Cv2.WaitKey` directly in the script. A standalone debug runner project can be scaffolded via the "Scaffold debug project" button in the operator settings.
 
+### File paths
+
+`ScriptPath` and every other parameter of type `FilePath` may be absolute or relative. A relative path resolves against the **folder of the flow file**, so keep a flow and its scripts together: `flows/stripes.ipl` with `ScriptPath = "Scripts/edges.cs"` runs `flows/Scripts/edges.cs`, from the source folder in IPLab and from an application's output folder alike. A flow with no file (not saved yet, or deserialized without a folder) resolves relative paths against the application's folder. Only that one folder is tried; the process's working directory is never used.
+
+- Load a flow with `FlowDefSerializer.Load(path, registry)` so it knows its folder; `Deserialize(json, registry, baseDirectory)` takes the folder explicitly.
+- `FlowEx` resolves `FilePath` parameters, literal or wired, before calling `Execute`, so operators always receive full paths. Code that calls `Execute` directly resolves them with `FlowPaths.Resolve(path, baseDirectory)`.
+- **Browse / Create Script...** stores a script inside the flow file's folder as a relative path, and any other script (or any script of an unsaved flow) as a full path.
+- The settings panel shows the resolved full path as a link under the value; click it to show the file in Explorer. "(not found)" marks a path with no file there.
+- `LoadImage`'s image list is not a `FilePath` parameter: its paths are used as given.
+
 Does not support ROI.
 
 | Key          | Label       | Type   | Connectable | Description                               |
 |--------------|-------------|--------|-------------|-------------------------------------------|
-| `ScriptPath` | Script Path | String | No          | Absolute path to the `.cs` script file   |
+| `ScriptPath` | Script Path | FilePath | No        | Path to the `.cs` script file; see [File paths](#file-paths) |
 | `In1`        | In 1        | Object | Yes         | First wired input (wildcard type)         |
 | `In2`        | In 2        | Object | Yes         | Second wired input (wildcard type)        |
 | `In3`        | In 3        | Object | Yes         | Third wired input (wildcard type)         |

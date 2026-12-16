@@ -40,7 +40,7 @@ public class DistortionCalibrationOperator : IOperatorType
         // Optional: when > 0, the physical edge length of one checkerboard square (mm) is divided
         // by the measured pixel pitch to emit the MmPerPixel scale output.
         new() { Name = "SquareSizeMm",   Label = "Square Size (mm)",      Type = ParameterType.Double, DefaultValue = 0.0,  Min = 0.0 },
-        new() { Name = "OutputFilePath", Label = "Output File Path",      Type = ParameterType.String },
+        new() { Name = "OutputFilePath", Label = "Output File Path",      Type = ParameterType.FilePath },
     ];
 
     /// <inheritdoc/>
