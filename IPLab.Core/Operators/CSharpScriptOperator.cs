@@ -10,7 +10,7 @@ namespace IPLab.Core.Operators;
 
 /// <summary>Executes a C# script file at runtime, providing up to four wired inputs and producing up to one image and four data outputs via <see cref="ScriptGlobals"/>.</summary>
 /// <seealso href="https://github.com/yoavmil/IPLab/blob/master/docs/OPERATORS.md#csharpscript">Operator reference</seealso>
-public class CSharpScriptOperator : IOperatorType
+public class CSharpScriptOperator : IOperatorType, IPreloadable
 {
     /// <inheritdoc/>
     public string TypeName => "CSharpScript";
@@ -40,7 +40,20 @@ public class CSharpScriptOperator : IOperatorType
         new() { Name = "Out5",  DataType = typeof(object) },
     ];
 
-    private readonly ConcurrentDictionary<string, (DateTime ModTime, Script<object?> Compiled)> _cache = new();
+    // Compiled scripts, shared by every operator instance and flow in the process: one entry per script file,
+    // replaced when the file's last-write time changes. Two operators running the same script, or a preload
+    // racing a run, compile it once: Lazy makes the other callers wait for that compile.
+    private static readonly ConcurrentDictionary<string, CompiledScript> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+    // How many times each script file was compiled; tests use it to check that work is not repeated.
+    private static readonly ConcurrentDictionary<string, int> _compilations = new(StringComparer.OrdinalIgnoreCase);
+    internal static int CompilationsOf(string path) => _compilations.GetValueOrDefault(Path.GetFullPath(path));
+
+    private sealed class CompiledScript(DateTime modTime, Lazy<Script<object?>> script)
+    {
+        public DateTime                ModTime { get; } = modTime;
+        public Lazy<Script<object?>>   Script  { get; } = script;
+    }
 
     private static readonly ScriptOptions _scriptOptions = ScriptOptions.Default
         .AddImports(
@@ -95,23 +108,36 @@ public class CSharpScriptOperator : IOperatorType
         };
     }
 
-    private Script<object?> GetCompiledScript(string path)
+    /// <inheritdoc/>
+    public void Preload(IReadOnlyDictionary<string, object?> parameters)
     {
-        var modTime = File.GetLastWriteTimeUtc(path);
-
-        if (_cache.TryGetValue(path, out var entry) && entry.ModTime == modTime)
-            return entry.Compiled;
-
-        var code   = File.ReadAllText(path);
-        var script = CSharpScript.Create<object?>(code, _scriptOptions, typeof(ScriptGlobals));
-
-        var diagnostics = script.Compile();
-        var errors      = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
-        if (errors.Count > 0)
-            throw new InvalidOperationException(
-                "Script compile errors:\n" + string.Join("\n", errors.Select(e => e.ToString())));
-
-        _cache[path] = (modTime, script);
-        return script;
+        if (parameters.GetValueOrDefault("ScriptPath") is string path && !string.IsNullOrWhiteSpace(path))
+            GetCompiledScript(path);
     }
+
+    private static Script<object?> GetCompiledScript(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        // Read the time before the file, so a write that lands during the compile shows as a newer time next call.
+        var modTime = File.GetLastWriteTimeUtc(fullPath);
+        var entry = _cache.AddOrUpdate(fullPath,
+            _ => NewEntry(fullPath, modTime),
+            (_, cached) => cached.ModTime == modTime ? cached : NewEntry(fullPath, modTime));
+        return entry.Script.Value;
+    }
+
+    // The compile runs on first access to Script.Value. Its exception (e.g. compile errors) is kept with the
+    // entry, so a broken script is not recompiled until the file changes.
+    private static CompiledScript NewEntry(string fullPath, DateTime modTime) =>
+        new(modTime, new Lazy<Script<object?>>(() =>
+        {
+            _compilations.AddOrUpdate(fullPath, 1, (_, n) => n + 1);
+            var script = CSharpScript.Create<object?>(File.ReadAllText(fullPath), _scriptOptions, typeof(ScriptGlobals));
+
+            var errors = script.Compile().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+            if (errors.Count > 0)
+                throw new InvalidOperationException(
+                    "Script compile errors:\n" + string.Join("\n", errors.Select(e => e.ToString())));
+            return script;
+        }));
 }

@@ -90,6 +90,10 @@ public class MainViewModel : ViewModelBase
         get => _editingNode;
         private set
         {
+            // Closing the settings panel, or switching it to another node, may have changed a script path.
+            if (_editingNode is not null && value != _editingNode)
+                PreloadInBackground();
+
             _editingNode = value;
             _inspector.SetEditingNode(value);
             RaisePropertyChanged();
@@ -173,6 +177,7 @@ public class MainViewModel : ViewModelBase
         if (lastFlowError is not null)
             Status = $"Could not reload last flow: {lastFlowError}";
         _savedJson = SerializeCurrentFlow();
+        PreloadInBackground();
 
         NewFlowCommand       = new RelayCommand(NewFlow);
         RunOnceCommand       = new RelayCommand(RunOnce, () => !IsRunningContinuous);
@@ -389,6 +394,7 @@ public class MainViewModel : ViewModelBase
         File.WriteAllText(dialog.FileName, json);
         _currentFilePath = dialog.FileName;
         Flow.RefreshResolvedPaths();
+        PreloadInBackground();
         _savedJson       = json;
         _settings.LastFlowPath = _currentFilePath;
         SettingsStore.Save(_settings);
@@ -417,6 +423,7 @@ public class MainViewModel : ViewModelBase
             Flow = CreateFlowViewModel(flow);
             _currentFilePath = dialog.FileName;
             Flow.RefreshResolvedPaths();
+            PreloadInBackground();
             _savedJson       = SerializeCurrentFlow();
             _settings.LastFlowPath = _currentFilePath;
             SettingsStore.Save(_settings);
@@ -426,6 +433,18 @@ public class MainViewModel : ViewModelBase
         {
             Status = $"Load failed: {ex.Message}";
         }
+    }
+
+    // Compiles the flow's scripts in the background so the first run does not wait for them. Scripts already
+    // compiled and unchanged cost only a timestamp check. A failure is left for the run to report on its node.
+    private void PreloadInBackground()
+    {
+        var executor = new FlowEx(BuildExecutionFlow());
+        _ = Task.Run(async () =>
+        {
+            try { await executor.PreloadAsync(); }
+            catch (Exception) { /* reported by the next run */ }
+        });
     }
 
     private FlowDef BuildExecutionFlow() => new(

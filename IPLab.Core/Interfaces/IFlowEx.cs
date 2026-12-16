@@ -13,6 +13,16 @@ public interface IFlowEx
     /// <summary>Runs a single operator by ID without re-running its predecessors.</summary>
     Task RunSingleAsync(string operatorId, CancellationToken ct = default);
     /// <summary>
+    /// Prepares, before the first run, what operators would otherwise prepare on their first <c>Execute</c>,
+    /// such as compiling every C# script the flow references (see <see cref="IPreloadable"/>). Uses literal
+    /// parameter values only; a wired value exists only during a run. Work already done is skipped: an operator
+    /// sharing a script with another compiles nothing more, and calling this again after a script path or a
+    /// script file changed compiles only what changed. After preparing everything it can, throws an
+    /// <see cref="AggregateException"/> listing each operator that could not be prepared (e.g. a script with
+    /// compile errors).
+    /// </summary>
+    Task PreloadAsync(CancellationToken ct = default);
+    /// <summary>
     /// Intermediate results keyed by operator ID. Each entry carries the operator's output-port
     /// dictionary, its <c>Execute</c> call duration, and its exception if it failed.
     /// </summary>

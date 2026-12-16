@@ -24,8 +24,9 @@ using OpenCvSharp;
 // Load a saved flow; relative file paths in it (scripts, templates, calibration files) resolve next to the flow file
 var flow = FlowDefSerializer.Load("my-flow.ipl", OperatorRegistry.CreateDefault());
 
-// Execute it
+// Execute it; PreloadAsync compiles the flow's C# scripts up front (optional, e.g. during startup)
 var executor = new FlowEx(flow.Def);
+await executor.PreloadAsync();
 await executor.RunAllAsync(CancellationToken.None);
 
 // Read a result — each entry carries the operator's outputs, Execute duration, and exception (if it failed)

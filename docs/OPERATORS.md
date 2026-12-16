@@ -736,7 +736,9 @@ All five parameters are connectable, so they can be wired to outputs of upstream
 
 ## CSharpScript
 
-Executes a user-written C# snippet loaded from a `.cs` file on disk. The file is compiled with Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`) at first use and cached; if the file's modification date changes the script is recompiled automatically on the next pipeline run.
+Executes a user-written C# snippet loaded from a `.cs` file on disk. The file is compiled with Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`) at first use and cached for the whole process, so operators that share a script compile it once; if the file's modification date changes the script is recompiled automatically on the next pipeline run.
+
+**Preloading:** the first compile in a process starts Roslyn and takes about 1–3 s; each further script about 0.1 s. `await flowEx.PreloadAsync()` compiles every script the flow references ahead of the first run. Calling it again compiles only scripts whose path or file changed. It throws an `AggregateException` naming each operator whose script failed, after compiling the others. A run that starts while a preload is compiling waits for that compile instead of starting its own. IPLab preloads in the background when a flow opens, after Save As, and when the settings panel closes.
 
 The script body is plain top-level C# (no namespace or class declaration). The following variables are pre-defined:
 

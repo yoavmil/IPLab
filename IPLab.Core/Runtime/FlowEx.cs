@@ -147,6 +147,39 @@ public class FlowEx : IFlowEx
     }
 
     /// <inheritdoc/>
+    public async Task PreloadAsync(CancellationToken ct = default)
+    {
+        var preloads = _flow.Operators
+            .Where(op => op.Type is IPreloadable)
+            .Select(op => Task.Run(() =>
+            {
+                try
+                {
+                    ((IPreloadable)op.Type).Preload(ResolveLiteralParameters(op));
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    return new InvalidOperationException($"Operator '{op.Id}' ({op.DisplayName}): {ex.Message}", ex);
+                }
+            }, ct))
+            .ToList();
+
+        var failures = (await Task.WhenAll(preloads)).OfType<Exception>().ToList();
+        if (failures.Count > 0)
+            throw new AggregateException("Preloading failed: " + string.Join("; ", failures.Select(f => f.Message)), failures);
+    }
+
+    // The operator's literal parameter values with file paths resolved as for Execute. Wired parameters are
+    // left out: their values exist only during a run.
+    private IReadOnlyDictionary<string, object?> ResolveLiteralParameters(IOperator op)
+    {
+        var literal = op.Parameters.Where(p => p.Source is null).ToDictionary(p => p.Name, p => p.Value);
+        ResolveFilePaths(op, literal);
+        return literal;
+    }
+
+    /// <inheritdoc/>
     public void ClearResults()
     {
         _results.Clear();
@@ -565,14 +598,18 @@ public class FlowEx : IFlowEx
             }
         }
 
-        // File paths reach the operator as full paths, resolved against the flow's folder, whether they are
-        // literal or wired, so a relative path never depends on the process's working directory.
+        ResolveFilePaths(op, resolved);
+        return resolved;
+    }
+
+    // File paths reach the operator as full paths, resolved against the flow's folder, whether they are literal
+    // or wired, so a relative path never depends on the process's working directory.
+    private void ResolveFilePaths(IOperator op, Dictionary<string, object?> parameters)
+    {
         foreach (var descriptor in op.Type.ParameterSchema)
             if (descriptor.Type == ParameterType.FilePath &&
-                resolved.TryGetValue(descriptor.Name, out var value) && value is string path)
-                resolved[descriptor.Name] = FlowPaths.Resolve(path, _flow.BaseDirectory);
-
-        return resolved;
+                parameters.TryGetValue(descriptor.Name, out var value) && value is string path)
+                parameters[descriptor.Name] = FlowPaths.Resolve(path, _flow.BaseDirectory);
     }
 
     private sealed record LoopContext(IOperator Start, IOperator End, IReadOnlyList<IOperator> Body);
