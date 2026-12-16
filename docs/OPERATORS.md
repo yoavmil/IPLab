@@ -660,9 +660,11 @@ derived from it. `Mode` controls execution:
 - **Serial** — runs all iterations 0..Count-1 in order. Default.
 - **Parallel** — runs all iterations concurrently.
 
-In all modes, `Index` also controls which iteration's results the inspector displays for body
-operators. `LoopStart` does not expose the selected item directly; downstream operators consume the
-original source plus `Index` through ordinary upstream wiring.
+For a body operator the inspector shows a single iteration: the `Index` iteration in Discrete mode,
+and the last iteration (`Count`-1) in Serial and Parallel mode. To inspect one item of a
+full loop, switch to Discrete and set `Index`. `LoopStart` does not expose the selected item
+directly; downstream operators consume the original source plus `Index` through ordinary upstream
+wiring.
 
 `Source` must be a `Mat` or a non-string `IEnumerable`. For a `Mat`, count is `Rows`. For a
 collection, count is the number of items.
@@ -670,7 +672,7 @@ collection, count is the number of items.
 | Key      | Label  | Type   | Connectable | Description |
 |----------|--------|--------|-------------|-------------|
 | `Source` | Source | Object | Yes         | Mat or non-string collection that defines the loop count |
-| `Index`  | Index  | Int    | No          | Iteration to display in the inspector; the only iteration that runs in Discrete mode |
+| `Index`  | Index  | Int    | No          | The only iteration that runs in Discrete mode |
 | `Mode`   | Mode   | Enum   | No          | `Discrete` / `Serial` / `Parallel`; default `Serial` |
 
 | Output Port | Type |
@@ -684,10 +686,20 @@ collection, count is the number of items.
 
 Marks the end of a flat loop body. `LoopEnd` itself is a stateless pass-through — the runtime
 accumulates its per-iteration values. After all iterations complete, downstream operators receive
-`Out1`–`Out4` as `object?[]` arrays indexed by loop iteration.
+`Out1`–`Out4` as `object?[]` arrays indexed by loop iteration. An iteration that throws leaves
+`null` in its slot, and the paired `LoopStart` is marked failed with the failing indices.
 
 `Index` should be wired from the paired `LoopStart.Index`; this identifies which start/end nodes
 belong together.
+
+**Inspector:** selecting `LoopEnd` draws every iteration's overlay on one image, the nearest
+upstream image. Each slot may hold a single item or an array of items; arrays are flattened and
+`null` slots are skipped. Drawn types: `LineSegment2f`, `LineSegmentPoint[]`, `Point2f[]` (crosses),
+`Point2f[][]` / `Point[][]` (contours), `CircleSegment[]`, `KeyPoint[]` and `Rect[]`. Other values,
+such as a `double[]`, are listed in the Data tab only. Circles, blobs and rectangles are each drawn
+alone, in that order of precedence; lines, crosses and contours are drawn together. Each type is
+taken from the first of `Out1`–`Out4` that holds it, so to draw several kinds of line together,
+collect them into one `LineSegment2f[]` on one input.
 
 | Key     | Label | Type   | Connectable | Description |
 |---------|-------|--------|-------------|-------------|
