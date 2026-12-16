@@ -692,14 +692,14 @@ accumulates its per-iteration values. After all iterations complete, downstream 
 `Index` should be wired from the paired `LoopStart.Index`; this identifies which start/end nodes
 belong together.
 
-**Inspector:** selecting `LoopEnd` draws every iteration's overlay on one image, the nearest
-upstream image. Each slot may hold a single item or an array of items; arrays are flattened and
-`null` slots are skipped. Drawn types: `LineSegment2f`, `LineSegmentPoint[]`, `Point2f[]` (crosses),
-`Point2f[][]` / `Point[][]` (contours), `CircleSegment[]`, `KeyPoint[]` and `Rect[]`. Other values,
-such as a `double[]`, are listed in the Data tab only. Circles, blobs and rectangles are each drawn
-alone, in that order of precedence; lines, crosses and contours are drawn together. Each type is
-taken from the first of `Out1`–`Out4` that holds it, so to draw several kinds of line together,
-collect them into one `LineSegment2f[]` on one input.
+**Inspector:** selecting `LoopEnd` draws the overlays of every iteration and of all four ports on
+one image, the nearest upstream image. Each iteration's value is drawn as it is on the operator that
+produced it: a `Point2f[]` gives crosses, a `Point2f[][]` or `Point[][]` gives contours, and a single
+item such as one `LineSegment2f` is drawn on its own; `null` slots are skipped. Drawn types:
+`LineSegment2f`, `LineSegmentPoint[]`, `Point2f[]` (crosses), `Point2f[][]` / `Point[][]`
+(contours), `CircleSegment[]`, `KeyPoint[]` and `Rect[]`. Other values, such as a `double[]`, are
+listed in the Data tab only. Circles, blobs and rectangles are each drawn alone, in that order of
+precedence; lines, crosses and contours are drawn together.
 
 | Key     | Label | Type   | Connectable | Description |
 |---------|-------|--------|-------------|-------------|
